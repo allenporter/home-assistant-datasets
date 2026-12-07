@@ -12,16 +12,13 @@ from collections.abc import AsyncGenerator, Generator
 from unittest.mock import mock_open, patch
 
 import pytest
-import pytest_homeassistant_custom_component
+import pytest_homeassistant
 import yaml
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-tc_dir = (
-    pathlib.Path(pytest_homeassistant_custom_component.__file__).parent
-    / "testing_config"
-)
+tc_dir = pathlib.Path(pytest_homeassistant.__file__).parent / "testing_config"
 if str(tc_dir) not in sys.path:
     sys.path.append(str(tc_dir))
 
@@ -86,7 +83,7 @@ async def mock_synthetic_home(
         return
 
     # TODO(#12): Support loading from the custom component or core development environment
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     config_entry = MockConfigEntry(
         domain="synthetic_home", data={"config_filename": "ignored"}
