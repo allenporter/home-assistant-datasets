@@ -17,11 +17,10 @@ def run_cmd(cmds: list[str]) -> int:
         _LOGGER.debug("Running: %s", " ".join(cmds))
     env = dict(os.environ)
     try:
-        import pytest_homeassistant_custom_component
+        import pytest_homeassistant
 
         tc_dir = str(
-            pathlib.Path(pytest_homeassistant_custom_component.__file__).parent
-            / "testing_config"
+            pathlib.Path(pytest_homeassistant.__file__).parent / "testing_config"
         )
         existing_pp = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = f"{tc_dir}:{existing_pp}" if existing_pp else tc_dir

@@ -18,7 +18,7 @@ import pytest_socket
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component import plugins as phcc_plugins
+from pytest_homeassistant import plugins as ha_plugins
 
 from home_assistant_datasets.agent import (
     ConversationAgent,
@@ -35,13 +35,13 @@ from home_assistant_datasets.models import (
 )
 
 # TODO(#12): Support loading from the custom component or core development environment
-# Ensure commonly used custom comcomponents are loaded first or else pytest_homeassistant_custom_component
+# Ensure commonly used custom comcomponents are loaded first or else pytest_homeassistant
 # overrides them all.
 try:
     from custom_components import synthetic_home  # noqa: F401
 except ImportError:
     pass
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def mock_allow_sockets(socket_enabled: Any) -> Generator[None, None, None]:
     like LLMs.
 
     Home Assistant's test harness restricts the network in two independent
-    ways (see `pytest_homeassistant_custom_component.plugins`):
+    ways (see `pytest_homeassistant.plugins`):
 
     1. `pytest_socket.socket_allow_hosts(["127.0.0.1"])` plus `disable_socket()`
     2. since Home Assistant 2026.5.0, `socket.getaddrinfo`, `gethostbyname` and
@@ -70,7 +70,7 @@ def mock_allow_sockets(socket_enabled: Any) -> Generator[None, None, None]:
 
     pytest_socket.pytest_runtest_teardown()
 
-    real_getaddrinfo = phcc_plugins._real_getaddrinfo
+    real_getaddrinfo = ha_plugins._real_getaddrinfo
     socket.getaddrinfo = real_getaddrinfo
     socket.gethostbyname = lambda host, *args, **kwargs: real_getaddrinfo(host, None)[
         0
