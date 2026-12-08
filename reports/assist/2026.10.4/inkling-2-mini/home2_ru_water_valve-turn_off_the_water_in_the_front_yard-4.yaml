@@ -1,0 +1,346 @@
+---
+uuid: 7981be80-8f6d-489b-a8a6-e6df7e8cc260
+task_id: home2_ru_water_valve-turn_off_the_water_in_the_front_yard-4
+model_id: inkling-2-mini
+category: valve
+task:
+  input_text: turn off the water in the front yard
+  expect_changes:
+    valve.irrigation_valve:
+      state: closed
+      attributes:
+        current_position: 0
+response: The irrigation valve in the front yard is now off.
+context:
+  unexpected_states: {}
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: turn off the water in the front yard
+      context:
+        id: 01M8HRQ5ZPWWEX90K1JKKE5C5N
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-28 19:04:40.694575+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response** to answer the user accurately (e.g., "The temperature outside is [value from tool].").
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Bedroom 1 Light
+            domain: light
+            areas: Bedroom 1
+          - names: Bedroom 2 Light
+            domain: light
+            areas: Bedroom 2
+          - names: Bedroom 3 Light
+            domain: light
+            areas: Bedroom 3
+          - names: Bedroom 4 Light
+            domain: light
+            areas: Bedroom 4
+          - names: Coffee Maker
+            domain: switch
+            areas: Kitchen
+          - names: Coffee Maker Energy
+            domain: sensor
+            areas: Kitchen
+          - names: Dining Room Light
+            domain: light
+            areas: Dining Room
+          - names: Garage Camera Motion
+            domain: binary_sensor
+            areas: Garage
+          - names: Garage Camera Person
+            domain: binary_sensor
+            areas: Garage
+          - names: Garage Camera Sound
+            domain: binary_sensor
+            areas: Garage
+          - names: Garage Door
+            domain: cover
+            areas: Garage
+          - names: Garage Door
+            domain: light
+            areas: Garage
+          - names: Garden Light
+            domain: light
+            areas: Front yard
+          - names: Irrigation Valve
+            domain: valve
+            areas: Front yard
+          - names: Irrigation Valve Battery
+            domain: sensor
+            areas: Front yard
+          - names: Irrigation Valve Meter-reading
+            domain: sensor
+            areas: Front yard
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+          - names: Thermostat
+            domain: climate
+            areas: Kitchen
+          - names: Thermostat Humidity
+            domain: sensor
+            areas: Kitchen
+          - names: Thermostat Temperature
+            domain: sensor
+            areas: Kitchen
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers.
+        created: 2026-11-28 19:04:40.702819+00:00
+      - role: user
+        content: turn off the water in the front yard
+        attachments: null
+        created: 2026-11-28 19:04:40.694713+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user wants to turn off the water in the front yard.
+          In the static context, there's "Irrigation Valve" in the Front yard, domain
+          valve. Need to use intent tool. Turning off water likely means closing the
+          valve. Looking at the tools, intent__HassTurnOff has device_class water
+          option. So call intent__HassTurnOff with name maybe "Irrigation Valve" or
+          area "Front yard" domain "valve"? Let's inspect. The intent__HassTurnOff
+          accepts name, area, domain, device_class. I should prefer passing just name
+          and domain. But there's no "water" device? The irrigation valve is a valve.
+          Let's call intent__HassTurnOff with name "Irrigation Valve", domain "valve".
+          Possibly device_class "water". The tool description says Turns off/closes
+          a device or entity. For water, device_class water. Let's use name "Irrigation
+          Valve" and domain "valve".
+        tool_calls:
+        - tool_name: intent__HassTurnOff
+          tool_args:
+            device_class:
+            - water
+            domain: valve
+            name: Irrigation Valve
+          id: chatcmpl-tool-af1f439247bee5a2
+          external: false
+        native: null
+        created: 2026-11-28 19:04:44.566191+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-af1f439247bee5a2
+        tool_name: intent__HassTurnOff
+        result:
+          data:
+            error: MatchFailedError
+            error_text: No entities matched the device class (given name 'Irrigation
+              Valve', domains valve, device classes water)
+          error: true
+        created: 2026-11-28 19:04:44.566288+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user wants to turn off the water in the front yard.
+          I tried a turn off with device class water, and it failed. Need to inspect
+          live context for front yard.
+        tool_calls:
+        - tool_name: homeassistant__GetLiveContext
+          tool_args:
+            area: Front yard
+          id: chatcmpl-tool-84dab2183d8c926e
+          external: false
+        native: null
+        created: 2026-11-28 19:04:46.079032+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-84dab2183d8c926e
+        tool_name: homeassistant__GetLiveContext
+        result:
+          data:
+            result: |
+              Live Context: An overview of the areas and the devices in this smart home:
+              - names: Garden Light
+                domain: light
+                state: 'off'
+                areas: Front yard
+              - names: Irrigation Valve
+                domain: valve
+                state: open
+                areas: Front yard
+                attributes:
+                  current_position: '100'
+              - names: Irrigation Valve Battery
+                domain: sensor
+                state: '75'
+                areas: Front yard
+                attributes:
+                  unit_of_measurement: '%'
+                  device_class: battery
+              - names: Irrigation Valve Meter-reading
+                domain: sensor
+                state: '2000.00'
+                areas: Front yard
+                attributes:
+                  unit_of_measurement: m³
+                  device_class: water
+          error: false
+        created: 2026-11-28 19:04:46.079109+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The valve is open. Try turning it off without device_class.
+        tool_calls:
+        - tool_name: intent__HassTurnOff
+          tool_args:
+            domain: valve
+            name: Irrigation Valve
+          id: chatcmpl-tool-967a7575da1174e0
+          external: false
+        native: null
+        created: 2026-11-28 19:04:47.198582+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-967a7575da1174e0
+        tool_name: intent__HassTurnOff
+        result:
+          data:
+            dictitems:
+              speech: {}
+              response_type: action_done
+              data:
+                success:
+                - name: Irrigation Valve
+                  type:
+                  - entity
+                  id: valve.irrigation_valve
+                failed: []
+          error: false
+        created: 2026-11-28 19:04:47.199428+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: The irrigation valve in the front yard is now off.
+        thinking_content: The valve is now turned off.
+        tool_calls: null
+        native: null
+        created: 2026-11-28 19:04:48.022035+00:00
+      tools:
+      - name: climate__HassClimateSetTemperature
+        description: Sets the target temperature of a climate device or entity
+        parameters: '{''temperature'': Coerce(float, msg=None), ''area'': <function
+          non_empty_string at 0x7abe61009640>, ''name'': <function non_empty_string
+          at 0x7abe61009640>, ''floor'': <function non_empty_string at 0x7abe61009640>}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x7abe65861d20>, ''domain'': Any(<function
+          string at 0x7abe65861d20>, [<function string at 0x7abe65861d20>], msg=None),
+          ''area'': <function string at 0x7abe65861d20>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x7abe61009640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x7abe259b2c10>, [<function string at 0x7abe65861d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x7abe259b3c00>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x7abe61009640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x7abe259b18b0>, [<function string at 0x7abe65861d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x7abe259b3fc0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassSetPosition
+        description: Sets the position of a device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x7abe61009640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x7abe259b11d0>, [<function string at 0x7abe65861d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x7abe259b2e90>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None), ''position'': All(Coerce(int, msg=None), Range(min=0,
+          max=100, min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: intent__HassStopMoving
+        description: Stops a moving device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x7abe61009640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x7abe259b20d0>, [<function string at 0x7abe65861d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x7abe259b1e00>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x7abe65861d20>}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x7abe61009640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x7abe259b2f30>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x7abe62f3dbc0>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+    timestamp: 2026-11-28 19:04:40.702829+00:00
+  - event_type: tool_call
+    data:
+      tool_name: intent__HassTurnOff
+      tool_args:
+        device_class:
+        - water
+        domain: valve
+        name: Irrigation Valve
+    timestamp: 2026-11-28 19:04:44.563870+00:00
+  - event_type: tool_call
+    data:
+      tool_name: homeassistant__GetLiveContext
+      tool_args:
+        area: Front yard
+    timestamp: 2026-11-28 19:04:46.076519+00:00
+  - event_type: tool_call
+    data:
+      tool_name: intent__HassTurnOff
+      tool_args:
+        domain: valve
+        name: Irrigation Valve
+    timestamp: 2026-11-28 19:04:47.194060+00:00
+  duration_ms: 7328.004
+  tries: 1
