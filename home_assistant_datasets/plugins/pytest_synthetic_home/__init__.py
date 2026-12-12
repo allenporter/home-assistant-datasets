@@ -22,7 +22,13 @@ tc_dir = pathlib.Path(pytest_homeassistant.__file__).parent / "testing_config"
 if str(tc_dir) not in sys.path:
     sys.path.append(str(tc_dir))
 
-sh_dir = (pathlib.Path(__file__).parents[3] / "home-assistant-synthetic-home").resolve()
+sh_dir = (
+    pathlib.Path(__file__).parents[3] / "deps" / "home-assistant-synthetic-home"
+).resolve()
+if not sh_dir.exists():
+    sh_dir = (
+        pathlib.Path(__file__).parents[3] / "home-assistant-synthetic-home"
+    ).resolve()
 sh_cc = str(sh_dir / "custom_components")
 if sh_dir.exists():
     try:
