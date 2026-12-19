@@ -1,0 +1,193 @@
+---
+uuid: b283085b-9e27-4e01-82a6-6fcf3e223f5f
+task_id: home2_ru_valve_water_valve-open_the_front_yard_valve-2
+model_id: inkling-2-mini
+category: valve
+task:
+  input_text: open the front yard valve
+  expect_changes:
+    valve.irrigation_valve:
+      state: open
+      attributes:
+        current_position: 100
+response: Front yard valve opened.
+context:
+  unexpected_states: {}
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: open the front yard valve
+      context:
+        id: 01M8HV79DNKTHGHGX312CPAGNC
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-28 19:48:25.653313+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response** to answer the user accurately (e.g., "The temperature outside is [value from tool].").
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Irrigation Valve
+            domain: valve
+            areas: Front yard
+          - names: Irrigation Valve Battery
+            domain: sensor
+            areas: Front yard
+          - names: Irrigation Valve Meter-reading
+            domain: sensor
+            areas: Front yard
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers.
+        created: 2026-11-28 19:48:25.662658+00:00
+      - role: user
+        content: open the front yard valve
+        attachments: null
+        created: 2026-11-28 19:48:25.653429+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user wants to open the front yard valve. There's an
+          Irrigation Valve in Front yard, domain valve. Need to check current state
+          perhaps then turn on. They asked to open. Likely valve open = turn on. Could
+          just use intent__HassTurnOn with name "Irrigation Valve" or area "Front
+          yard" domain valve. Maybe need live context? Not necessary to open, but
+          maybe check state. The intent tool likely handles. Let's call GetLiveContext?
+          The guidance says when controlling, call intent tools. For "open", HassTurnOn
+          likely opens. Let's do it directly.
+        tool_calls:
+        - tool_name: intent__HassTurnOn
+          tool_args:
+            area: Front yard
+            domain: valve
+            name: Irrigation Valve
+          id: chatcmpl-tool-9f51de4e197d2829
+          external: false
+        native: null
+        created: 2026-11-28 19:48:28.878300+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-9f51de4e197d2829
+        tool_name: intent__HassTurnOn
+        result:
+          data:
+            dictitems:
+              speech: {}
+              response_type: action_done
+              data:
+                success:
+                - name: Front yard
+                  type:
+                  - area
+                  id: front_yard
+                - name: Irrigation Valve
+                  type:
+                  - entity
+                  id: valve.irrigation_valve
+                failed: []
+          error: false
+        created: 2026-11-28 19:48:28.879125+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: Front yard valve opened.
+        thinking_content: The user asked to open the front yard valve. I called the
+          tool and it succeeded. Need respond plain text simply. Mention done. No
+          extra.
+        tool_calls: null
+        native: null
+        created: 2026-11-28 19:48:30.084886+00:00
+      tools:
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x785b0a1e9d20>, ''domain'': Any(<function
+          string at 0x785b0a1e9d20>, [<function string at 0x785b0a1e9d20>], msg=None),
+          ''area'': <function string at 0x785b0a1e9d20>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x785b059c1640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x785adc1142d0>, [<function string at 0x785b0a1e9d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x785adc114320>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x785b059c1640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x785adc115c20>, [<function string at 0x785b0a1e9d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x785adcc5d090>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassSetPosition
+        description: Sets the position of a device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x785b059c1640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x785adcc5f3e0>, [<function string at 0x785b0a1e9d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x785adcc5dae0>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None), ''position'': All(Coerce(int, msg=None), Range(min=0,
+          max=100, min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: intent__HassStopMoving
+        description: Stops a moving device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x785b059c1640>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x785adcc5fde0>, [<function string at 0x785b0a1e9d20>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x785adcc5e9e0>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x785b0a1e9d20>}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+    timestamp: 2026-11-28 19:48:25.662668+00:00
+  - event_type: tool_call
+    data:
+      tool_name: intent__HassTurnOn
+      tool_args:
+        area: Front yard
+        domain: valve
+        name: Irrigation Valve
+    timestamp: 2026-11-28 19:48:28.874191+00:00
+  duration_ms: 4432.148
+  tries: 1

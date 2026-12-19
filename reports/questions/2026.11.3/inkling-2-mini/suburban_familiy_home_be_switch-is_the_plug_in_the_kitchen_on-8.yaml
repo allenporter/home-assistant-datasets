@@ -1,0 +1,335 @@
+---
+uuid: 1053a7e5-ff50-4cbe-aa74-77ed4c199c0d
+task_id: suburban_familiy_home_be_switch-is_the_plug_in_the_kitchen_on-8
+model_id: inkling-2-mini
+category:
+- switch
+- question
+task:
+  input_text: Is the plug in the kitchen on?
+  expect_response:
+  - 'no'
+  - 'off'
+response: No, the Kitchen Appliance Plug is off.
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: Is the plug in the kitchen on?
+      context:
+        id: 01M8M276SSVQZCA115YZ3AYYEF
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-29 16:29:11.865858+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Backyard Light
+            domain: light
+            areas: Backyard
+          - names: Dining Room Light
+            domain: light
+            areas: Dining Room
+          - names: Family Room Light
+            domain: light
+            areas: Family Room
+          - names: Front Yard Light
+            domain: light
+            areas: Front Yard
+          - names: Garage Door
+            domain: cover
+            areas: Garage
+          - names: Garage Door
+            domain: light
+            areas: Garage
+          - names: Garage Light
+            domain: light
+            areas: Garage
+          - names: Guest Room Light
+            domain: light
+            areas: Guest Room
+          - names: Guest Room Thermostat
+            domain: climate
+            areas: Guest Room
+          - names: Guest Room Thermostat Humidity
+            domain: sensor
+            areas: Guest Room
+          - names: Guest Room Thermostat Temperature
+            domain: sensor
+            areas: Guest Room
+          - names: Kids Room 1 Light
+            domain: light
+            areas: Kids Room 1
+          - names: Kids Room 2 Light
+            domain: light
+            areas: Kids Room 2
+          - names: Kitchen Appliance Plug
+            domain: switch
+            areas: Kitchen
+          - names: Kitchen Appliance Plug Energy
+            domain: sensor
+            areas: Kitchen
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Kitchen Sink
+            domain: valve
+            areas: Kitchen
+          - names: Kitchen Sink Battery
+            domain: sensor
+            areas: Kitchen
+          - names: Kitchen Sink Meter-reading
+            domain: sensor
+            areas: Kitchen
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+          - names: Master Bedroom Light
+            domain: light
+            areas: Master Bedroom
+          - names: Master Bedroom Thermostat
+            domain: climate
+            areas: Master Bedroom
+          - names: Master Bedroom Thermostat Humidity
+            domain: sensor
+            areas: Master Bedroom
+          - names: Master Bedroom Thermostat Temperature
+            domain: sensor
+            areas: Master Bedroom
+          - names: Refrigerator Generic
+            domain: sensor
+            areas: Kitchen
+          - names: Smart Speaker
+            domain: media_player
+            areas: Living Room
+          - names: Sprinklers
+            domain: valve
+            areas: Backyard
+          - names: Tv
+            domain: media_player
+            areas: Living Room
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers.
+        created: 2026-11-29 16:29:11.875524+00:00
+      - role: user
+        content: Is the plug in the kitchen on?
+        attachments: null
+        created: 2026-11-29 16:29:11.865954+00:00
+      tools:
+      - name: climate__HassClimateSetTemperature
+        description: Sets the target temperature of a climate device or entity
+        parameters: '{''temperature'': Coerce(float, msg=None), ''area'': <function
+          non_empty_string at 0x771c31b6dd20>, ''name'': <function non_empty_string
+          at 0x771c31b6dd20>, ''floor'': <function non_empty_string at 0x771c31b6dd20>}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x771c361c5010>, ''domain'': Any(<function
+          string at 0x771c361c5010>, [<function string at 0x771c361c5010>], msg=None),
+          ''area'': <function string at 0x771c361c5010>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28f43200>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c28f41d10>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28f43070>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c17f99ae0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassSetPosition
+        description: Sets the position of a device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17f9a4e0>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c17f99130>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None), ''position'': All(Coerce(int, msg=None), <probatio.validators.comparison.Percentage
+          object at 0x771c17f99270>, msg=None)}'
+      - name: intent__HassStopMoving
+        description: Stops a moving device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17f98730>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c17f985a0>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x771c361c5010>}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17f9a530>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x771c33be9380>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+      - name: media_player__HassMediaUnpause
+        description: Resumes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17f98cd0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17f159f0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPause
+        description: Pauses a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17f16c10>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17f16cb0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaNext
+        description: Skips a media player to the next item
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c287421c0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c28742e90>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPrevious
+        description: Replays the previous item for a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28740280>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c28740050>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassSetVolume
+        description: Sets the volume percentage of a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28740c80>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c287428f0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''volume_level'':
+          All(Coerce(int, msg=None), Range(min=0, max=100, min_included=True, max_included=True,
+          msg=None), <function async_setup_intents.<locals>.<lambda> at 0x771c17700a90>,
+          msg=None)}'
+      - name: media_player__HassSetVolumeRelative
+        description: Increases or decreases the volume of a media player
+        parameters: '{''volume_step'': Any(''up'', ''down'', All(Coerce(int, msg=None),
+          Range(min=-100, max=100, min_included=True, max_included=True, msg=None),
+          <function MediaSetVolumeRelativeHandler.<lambda> at 0x771c2a4ab7f0>, msg=None),
+          msg=None), ''name'': <function string at 0x771c361c5010>, ''area'': <function
+          string at 0x771c361c5010>, ''floor'': <function string at 0x771c361c5010>}'
+      - name: media_player__HassMediaPlayerMute
+        description: Mutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28741f40>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c28743f20>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''is_volume_muted'':
+          <function Boolean at 0x771c17700eb0>}'
+      - name: media_player__HassMediaPlayerUnmute
+        description: Unmutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28743e30>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c28743020>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''is_volume_muted'':
+          <function Boolean at 0x771c17701170>}'
+    timestamp: 2026-11-29 16:29:11.875534+00:00
+  - event_type: tool_call
+    data:
+      tool_name: homeassistant__GetLiveContext
+      tool_args:
+        area: Kitchen
+        domain: switch
+    timestamp: 2026-11-29 16:29:13.942114+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: Is the plug in the kitchen on?
+        attachments: null
+        created: 2026-11-29 16:29:11.865954+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user asks about the plug in the kitchen. Need live context.
+          Use GetLiveContext for domain switch, area Kitchen.
+        tool_calls:
+        - tool_name: homeassistant__GetLiveContext
+          tool_args:
+            area: Kitchen
+            domain: switch
+          id: chatcmpl-tool-a0026381963d324a
+          external: false
+        native: null
+        created: 2026-11-29 16:29:13.944808+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-a0026381963d324a
+        tool_name: homeassistant__GetLiveContext
+        result:
+          data:
+            result: |
+              Live Context: An overview of the areas and the devices in this smart home:
+              - names: Kitchen Appliance Plug
+                domain: switch
+                state: 'off'
+                areas: Kitchen
+                attributes:
+                  device_class: outlet
+          error: false
+        created: 2026-11-29 16:29:13.944907+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: No, the Kitchen Appliance Plug is off.
+        thinking_content: The user asks if the plug in kitchen is on. Live context
+          says state off. Answer concisely.
+        tool_calls: null
+        native: null
+        created: 2026-11-29 16:29:15.567149+00:00
+    timestamp: 2026-11-29 16:29:15.567330+00:00
+  duration_ms: 3702.053
+  tries: 1
