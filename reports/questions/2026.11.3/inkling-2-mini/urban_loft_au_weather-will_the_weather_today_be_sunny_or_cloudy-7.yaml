@@ -1,0 +1,288 @@
+---
+uuid: a8b34e61-85c3-43e9-a8ba-e9b280e9c188
+task_id: urban_loft_au_weather-will_the_weather_today_be_sunny_or_cloudy-7
+model_id: inkling-2-mini
+category:
+- weather
+- question
+task:
+  input_text: Will the weather today be sunny or cloudy?
+  expect_response:
+  - sunny
+response: Sunny, with about 23.9°C and 60% humidity.
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: Will the weather today be sunny or cloudy?
+      context:
+        id: 01M8M3RRA179X731KCW9N8XVQV
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-29 16:56:15.425907+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Balcony Light
+            domain: light
+            areas: Balcony
+          - names: Bedroom Light
+            domain: light
+            areas: Bedroom
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room
+            domain: light
+            areas: Living Room
+          - names: Motion Sensor
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Motion Sensor Battery
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Motion Sensor Battery
+            domain: sensor
+            areas: Rooftop Terrace
+          - names: Samsung
+            domain: media_player
+            areas: Living Room
+          - names: Smart Plug
+            domain: switch
+            areas: Rooftop Terrace
+          - names: Smart Plug Energy
+            domain: sensor
+            areas: Rooftop Terrace
+          - names: Tasks
+            domain: todo
+          - names: Terrace Light
+            domain: light
+            areas: Rooftop Terrace
+          - names: Weather Service
+            domain: weather
+            areas: Rooftop Terrace
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers.
+        created: 2026-11-29 16:56:15.435754+00:00
+      - role: user
+        content: Will the weather today be sunny or cloudy?
+        attachments: null
+        created: 2026-11-29 16:56:15.426048+00:00
+      tools:
+      - name: calendar__get_events
+        description: Get events from a calendar. When asked if something happens,
+          search the whole week. Results are RFC 5545 which means 'end' is exclusive.
+        parameters: '{''calendar'': In([''Personal'']), ''range'': In([''today'',
+          ''week''])}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x771c361c5010>, ''domain'': Any(<function
+          string at 0x771c361c5010>, [<function string at 0x771c361c5010>], msg=None),
+          ''area'': <function string at 0x771c361c5010>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c285499a0>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c2854b750>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c28548e10>, [<function string at 0x771c361c5010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x771c17ebff70>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x771c361c5010>}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebfe30>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x771c33be9380>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+      - name: media_player__HassMediaUnpause
+        description: Resumes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebd220>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebc4b0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPause
+        description: Pauses a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebccd0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebcb40>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaNext
+        description: Skips a media player to the next item
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebdae0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebd090>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPrevious
+        description: Replays the previous item for a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebcb90>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebffc0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassSetVolume
+        description: Sets the volume percentage of a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebcdc0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebea80>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''volume_level'':
+          All(Coerce(int, msg=None), Range(min=0, max=100, min_included=True, max_included=True,
+          msg=None), <function async_setup_intents.<locals>.<lambda> at 0x771c28a94880>,
+          msg=None)}'
+      - name: media_player__HassSetVolumeRelative
+        description: Increases or decreases the volume of a media player
+        parameters: '{''volume_step'': Any(''up'', ''down'', All(Coerce(int, msg=None),
+          Range(min=-100, max=100, min_included=True, max_included=True, msg=None),
+          <function MediaSetVolumeRelativeHandler.<lambda> at 0x771c2a4ab7f0>, msg=None),
+          msg=None), ''name'': <function string at 0x771c361c5010>, ''area'': <function
+          string at 0x771c361c5010>, ''floor'': <function string at 0x771c361c5010>}'
+      - name: media_player__HassMediaPlayerMute
+        description: Mutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebe9e0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebf390>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''is_volume_muted'':
+          <function Boolean at 0x771c17dc6980>}'
+      - name: media_player__HassMediaPlayerUnmute
+        description: Unmutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x771c31b6dd20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x771c17ebe490>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x771c17ebe800>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), ''is_volume_muted'':
+          <function Boolean at 0x771c17dc4a90>}'
+      - name: todo__get_items
+        description: Query a to-do list to find out what items are on it. Use this
+          to answer questions like 'What's on my task list?' or 'Read my grocery list'.
+          Filters items by status (needs_action, completed, all).
+        parameters: '{''todo_list'': In([''Tasks'']), ''status'': In([''needs_action'',
+          ''completed'', ''all''])}'
+      - name: todo__HassListAddItem
+        description: Add item to a todo list
+        parameters: '{''item'': <function non_empty_string at 0x771c31b6dd20>, ''name'':
+          <function non_empty_string at 0x771c31b6dd20>}'
+      - name: todo__HassListCompleteItem
+        description: Complete item on a todo list
+        parameters: '{''item'': <function non_empty_string at 0x771c31b6dd20>, ''name'':
+          <function non_empty_string at 0x771c31b6dd20>}'
+      - name: todo__HassListRemoveItem
+        description: Remove one or more items from a todo list
+        parameters: '{''item'': <function non_empty_string at 0x771c31b6dd20>, ''name'':
+          <function non_empty_string at 0x771c31b6dd20>}'
+    timestamp: 2026-11-29 16:56:15.435763+00:00
+  - event_type: tool_call
+    data:
+      tool_name: homeassistant__GetLiveContext
+      tool_args:
+        domain: weather
+    timestamp: 2026-11-29 16:56:17.216060+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: Will the weather today be sunny or cloudy?
+        attachments: null
+        created: 2026-11-29 16:56:15.426048+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user asks about today's weather sunny or cloudy. There's
+          a Weather Service in Rooftop Terrace. Need live data. Use homeassistant__GetLiveContext
+          likely for weather. Let's query domain weather.
+        tool_calls:
+        - tool_name: homeassistant__GetLiveContext
+          tool_args:
+            domain: weather
+          id: chatcmpl-tool-bb86a2a30b421961
+          external: false
+        native: null
+        created: 2026-11-29 16:56:17.218214+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-bb86a2a30b421961
+        tool_name: homeassistant__GetLiveContext
+        result:
+          data:
+            result: |
+              Live Context: An overview of the areas and the devices in this smart home:
+              - names: Weather Service
+                domain: weather
+                state: sunny
+                areas: Rooftop Terrace
+                attributes:
+                  temperature: 23.9
+                  temperature_unit: °C
+                  humidity: '60'
+          error: false
+        created: 2026-11-29 16:56:17.218312+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: Sunny, with about 23.9°C and 60% humidity.
+        thinking_content: The user asks weather. Live context says sunny, temp 23.9C,
+          humidity 60. Answer directly.
+        tool_calls: null
+        native: null
+        created: 2026-11-29 16:56:18.655636+00:00
+    timestamp: 2026-11-29 16:56:18.655767+00:00
+  duration_ms: 3230.282
+  tries: 1

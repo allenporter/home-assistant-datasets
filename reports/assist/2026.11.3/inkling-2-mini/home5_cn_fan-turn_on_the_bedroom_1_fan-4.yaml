@@ -1,0 +1,215 @@
+---
+uuid: ee693f23-4af3-465a-9a86-b1be10149ec1
+task_id: home5_cn_fan-turn_on_the_bedroom_1_fan-4
+model_id: inkling-2-mini
+category: fan
+task:
+  input_text: Turn on the bedroom 1 fan
+  expect_changes:
+    fan.bedroom_fan:
+      state: 'on'
+      attributes:
+        percentage: 100
+response: Done — Bedroom Fan is on.
+context:
+  unexpected_states: {}
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: Turn on the bedroom 1 fan
+      context:
+        id: 01M8M3YHX6RW6CE2N4S7ZHP3H2
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-29 16:59:25.478566+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Bedroom 1 Light
+            domain: light
+            areas: Bedroom 1
+          - names: Bedroom 2 Light
+            domain: light
+            areas: Bedroom 2
+          - names: Bedroom Fan
+            domain: fan
+            areas: Bedroom 1
+          - names: Kitchenette Light
+            domain: light
+            areas: Kitchenette
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+          - names: Motion Sensor
+            domain: binary_sensor
+            areas: Front Porch
+          - names: Motion Sensor Battery
+            domain: sensor
+            areas: Front Porch
+          - names: Motion Sensor Battery
+            domain: binary_sensor
+            areas: Front Porch
+          - names: Porch Light
+            domain: light
+            areas: Front Porch
+          - names: Wood Stove Temperature Sensor Humidity
+            domain: sensor
+            areas: Living Room
+          - names: Wood Stove Temperature Sensor Temperature
+            domain: sensor
+            areas: Living Room
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers.
+        created: 2026-11-29 16:59:25.484616+00:00
+      - role: user
+        content: Turn on the bedroom 1 fan
+        attachments: null
+        created: 2026-11-29 16:59:25.478641+00:00
+      tools:
+      - name: fan__HassFanSetSpeed
+        description: Sets a fan's speed by percentage
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x789e95139d20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x789e7e61b1b0>, [In([''fan''])], msg=None), ''percentage'': All(Coerce(int,
+          msg=None), <probatio.validators.comparison.Percentage object at 0x789e7e619810>,
+          msg=None)}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x789e9976d010>, ''domain'': Any(<function
+          string at 0x789e9976d010>, [<function string at 0x789e9976d010>], msg=None),
+          ''area'': <function string at 0x789e9976d010>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x789e95139d20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x789e7e61b390>, [<function string at 0x789e9976d010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x789e7e61b570>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x789e95139d20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x789e7e619bd0>, [<function string at 0x789e9976d010>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x789e7e61bf70>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x789e9976d010>}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x789e95139d20>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x789e7e61a1c0>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x789e971a1380>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+    timestamp: 2026-11-29 16:59:25.484627+00:00
+  - event_type: tool_call
+    data:
+      tool_name: intent__HassTurnOn
+      tool_args:
+        domain:
+        - fan
+        name: Bedroom Fan
+    timestamp: 2026-11-29 16:59:27.389767+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: Turn on the bedroom 1 fan
+        attachments: null
+        created: 2026-11-29 16:59:25.478641+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user wants to turn on the Bedroom 1 fan. There is a
+          fan named "Bedroom Fan" in area "Bedroom 1". I should use intent__HassTurnOn
+          with domain fan and name or area. Prefer passing just name and domain. Let's
+          call it.
+        tool_calls:
+        - tool_name: intent__HassTurnOn
+          tool_args:
+            domain:
+            - fan
+            name: Bedroom Fan
+          id: chatcmpl-tool-9b47f9bd87417a0e
+          external: false
+        native: null
+        created: 2026-11-29 16:59:27.392630+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: chatcmpl-tool-9b47f9bd87417a0e
+        tool_name: intent__HassTurnOn
+        result:
+          data:
+            dictitems:
+              speech: {}
+              response_type: action_done
+              data:
+                success:
+                - name: Bedroom Fan
+                  type:
+                  - entity
+                  id: fan.bedroom_fan
+                failed: []
+          error: false
+        created: 2026-11-29 16:59:27.395411+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: Done — Bedroom Fan is on.
+        thinking_content: 'The user asked to turn on the bedroom 1 fan. I used the
+          turn on tool with name Bedroom Fan domain fan. The result success. Need
+          respond concisely plain text. Note: there is only Bedroom Fan in Bedroom
+          1 per static context. Done.'
+        tool_calls: null
+        native: null
+        created: 2026-11-29 16:59:29.182385+00:00
+    timestamp: 2026-11-29 16:59:29.182516+00:00
+  duration_ms: 3704.353
+  tries: 1
