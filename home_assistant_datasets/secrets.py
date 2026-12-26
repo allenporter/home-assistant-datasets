@@ -9,7 +9,7 @@ The secrets file is a yaml key/value pair like this:
 ---
 google_api_key: XXXXXXXXXXXXXXXXXXXX
 openai_api_key: sk-XXXXXXXXXXXXXXXXXXXX
-vicuna_convesation_base_url: http://llama-cublas.llama:8000/v1
+vicuna_conversation_base_url: http://llama-cublas.llama:8000/v1
 ```
 
 A secrets file is ignored by `.gitignore` allowing you to check in the code
@@ -33,9 +33,11 @@ SECRETS_FILE = pathlib.Path(os.environ.get("SECRETS_FILE", DEFAULT_SECRETS_FILE)
 @cache
 def _get_secrets() -> dict[str, Any]:
     """Load the secrets from disk."""
-    if not SECRETS_FILE.exists():
+    try:
+        with SECRETS_FILE.open() as secrets_file:
+            secrets = yaml.load(secrets_file, Loader=yaml.SafeLoader)
+    except FileNotFoundError:
         return {}
-    secrets = yaml.load(open(SECRETS_FILE), Loader=yaml.Loader)
     return secrets or {}
 
 

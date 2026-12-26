@@ -1,59 +1,64 @@
-# Tools
+# Scripts
 
-## Human Annotations
+This directory contains development, evaluation, and legacy human-annotation
+scripts. Run all scripts from the repository root.
 
-Humans can annotate the results (e.g. great, ok, bad)
+## Development scripts
 
-### Doccano
+- `./script/bootstrap`: Set up the environment, install dependencies, clone and symlink `custom_components/synthetic_home`, and install pre-commit hooks.
+- `./script/setup` (or `source ./script/setup`): Run bootstrap and activate `.venv` when sourced.
+- `./script/update`: Pull repository and custom component updates, then re-run bootstrap.
+- `./script/lint`: Run pre-commit linters across all files.
+- `./script/test`: Run the pytest unit test suite.
 
-See https://doccano.github.io/doccano/ for installation.
+## Evaluation scripts
 
-1. Create a new project e.g. `Area Summary`
-1. Create the tags e.g. `Good`, `Bad`, `Neutral`.
-1. We want these options for the project:
+Wrapper scripts for scraping and scoring the active leaderboard datasets
+(`assist`, `assist-mini`, `questions`, and `automations`). See
+[docs/eval.md](../docs/eval.md) for full setup and usage instructions.
 
-- Allow single label.
-- Randomize Document order
-- Share annotations across users
+- `MODEL=<model_id> ./script/eval_collect_all_datasets.sh`: Scrape all 4 active datasets.
+- `DATASET_NAME=<dataset> MODEL=<model_id> ./script/eval_collect_assist.sh`: Scrape an assist-family dataset (`assist`, `assist-mini`, `questions`, or `intents`).
+- `MODEL=<model_id> ./script/eval_collect_automations.sh`: Scrape the `automations` dataset.
+- `./script/eval_metrics_all_datasets.sh`: Score all 4 active datasets.
+- `DATASET_NAME=<dataset> ./script/eval_metrics_assist.sh`: Score an assist-family dataset.
+- `./script/eval_metrics_automations.sh`: Score the `automations` dataset.
+
+## Human Annotations (Legacy / Doccano)
+
+Humans can annotate model outputs (e.g. `Good`, `Bad`, `Neutral`) using
+[Doccano](https://doccano.github.io/doccano/).
+
+### Doccano project setup
+
+1. Create a new project, e.g. `Area Summary`.
+2. Create labels such as `Good`, `Bad`, and `Neutral`.
+3. Enable these project options:
+   - Allow single label
+   - Randomize document order
+   - Share annotations across users
 
 ### Import dataset
 
-We want the data in the following format for doccano:
-
-```json
-[
-    {
-        "context": "Terrible customer service.",
-        "response": ["negative"]
-    },
-    {
-        "context": "Really great transaction.",
-        "response": ["positive"]
-    },
-    ...
-]
-```
-
-Here is an example of how to convert an unlabeled dataset for import into doccano. This
-creates a single input file from all model outputs merged together. The results
-are randomized in doccano and can be rated blind:
+Convert unlabeled model outputs into a single merged JSON file for blind rating
+in Doccano:
 
 ```bash
-cat model_outputs/area_summary/*/*.yaml  | python script/import.py > model_outputs/area_summary/dataset.json
+cat model_outputs/area_summary/*/*.yaml | python3 script/import.py > model_outputs/area_summary/dataset.json
 ```
 
-Create labels of `Good`, `Bad`, and `Neutral` and export the dataset when done labeling.
+Label the dataset in Doccano and export the results as JSONL.
 
-### Export Ratings
+### Export ratings
 
-Convert the labeled JSONL output into yaml.
+Convert the labeled JSONL export into YAML:
 
 ```bash
-$ cat model_outputs/area_summary_agent/annotations.jsonl  | python script/export.py  > model_outputs/area_summary_agent/annotations.yaml
+cat model_outputs/area_summary_agent/annotations.jsonl | python3 script/export.py > model_outputs/area_summary_agent/annotations.yaml
 ```
 
-The output file contains the labeled task results which can be joined with the original
-model output and used for computing metrics:
+The output file contains labeled task records that can be joined with the
+original model outputs:
 
 ```yaml
 ---
@@ -69,54 +74,16 @@ label:
   - Neutral
 ```
 
-## Metrics
+### Compute human annotation metrics
 
-Compute metrics of annotated datasets.
-
-### Human annotated dataset.
-
-Here is an example of dumping the aggregate stats of doccano ratings by model:
-
-```yaml
-$ python3 metrics/human_eval_metrics.py --model_outputs model_outputs/area_summary/
----
-gemini-pro:
-  Bad: 7
-  Good: 46
-  Neutral: 7
-gpt-3.5:
-  Bad: 3
-  Good: 55
-  Neutral: 2
-mistral-7b-instruct:
-  Bad: 29
-  Good: 22
-  Neutral: 9
-```
-
-### Offline Evaluation
-
-This is an example of computing an offline evaluation from a labeled dataset:
+Join the exported annotations with the model outputs to summarize ratings by
+model:
 
 ```bash
-$ python3 metrics/offline_eval_metrics.py --model_outputs=model_outputs/anomaly/
----
-leaderboard:
-  mistral-7b-instruct-10-shot: 91.1%
-  llama3-10-shot: 87.8%
-  llama3-zero-shot: 87.8%
-  gpt-3.5-zero-shot: 87.8%
-  mistral-7b-instruct-zero-shot: 84.4%
-  gemma-zero-shot: 83.3%
-  gpt-3.5-10-shot: 80.0%
-  gemma-5-shot: 77.8%
-  gemma-3-shot: 76.7%
-  gemma-10-shot: 53.3%
-hardest_tasks:
-- The hallway motion sensor is triggered, indicating movement. (0.0)
-- The hallway light is on and the motion sensor is triggered. (0.0)
-- The hallway lights are off, and the hallway motion sensor has not detected any movement
-  for the past hour. (0.0)
-- The garage door has been open for 12 minutes. (0.0)
-- The hallway lights are on and the motion sensor has detected motion. (11.11111111111111)
+python3 script/human_eval_metrics.py \
+  --model_outputs model_outputs/area_summary/ \
+  --annotations_file model_outputs/area_summary/annotations.yaml
 ```
+
+For automated offline evaluation metrics on the active datasets, see
+[docs/eval.md](../docs/eval.md).

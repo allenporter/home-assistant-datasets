@@ -1,8 +1,10 @@
-# Evaluation
+# `assist-mini` Evaluation Reports
 
-This is an evaluation of Home Assistant 2024.8.0b (dev build) focused on the
-`assist-mini` dataset which should be easier than `assist`. This is focused on
-local models which have not performed that well on the `assist` dataset.
+This directory stores evaluation outputs for the `assist-mini` dataset,
+organized by Home Assistant version. `assist-mini` is a simplified version of
+`assist` with fewer entities per task, designed for evaluating smaller and local
+models.
 
-See [docs/eval.md](../../docs/eval.md) for instructions on how to collect evaluation
+See [reports/README.md](../README.md) for the leaderboard and
+[docs/eval.md](../../docs/eval.md) for instructions on how to collect evaluation
 data and contribute to the leaderboard.
