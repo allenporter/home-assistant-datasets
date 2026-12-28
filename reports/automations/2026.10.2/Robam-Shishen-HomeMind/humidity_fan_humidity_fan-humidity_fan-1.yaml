@@ -1,5 +1,5 @@
 ---
-uuid: 0cf96197-7984-40c2-89d2-502fb739350d
+uuid: 43a0fa20-7fe2-430f-a715-d03dbea3e7a9
 task_id: humidity_fan_humidity_fan-humidity_fan-1
 model_id: Robam-Shishen-HomeMind
 category: fan
@@ -37,21 +37,21 @@ response: |-
   ```yaml
   blueprint:
     name: Humidity Fan Control
-    description: Turns on a fan when humidity exceeds a threshold and turns it off when humidity drops below the threshold.
+    description: >-
+      Controls a fan based on humidity sensor readings. Turns the fan on when
+      humidity exceeds a threshold and off when it drops below the threshold.
     domain: automation
     input:
       humidity_sensor:
         name: Humidity Sensor
-        description: The sensor entity that measures humidity.
         selector:
           entity:
             filter:
               - domain: sensor
                 device_class: humidity
-                state_class: measurement
       humidity_level:
         name: Humidity Threshold
-        description: The humidity level above which the fan should turn on.
+        description: "Humidity percentage above which the fan turns on."
         selector:
           number:
             min: 0
@@ -61,7 +61,6 @@ response: |-
             mode: slider
       fan_entity:
         name: Fan Entity
-        description: The fan entity to control.
         selector:
           entity:
             filter:
@@ -74,38 +73,22 @@ response: |-
     - platform: numeric_state
       entity_id: !input humidity_sensor
       below: !input humidity_level
-      for:
-        seconds: 30 # Delay to avoid rapid toggling due to minor fluctuations
+
+  condition: []
 
   action:
-    - choose:
-        - conditions:
-            - condition: numeric_state
-              entity_id: !input humidity_sensor
-              above: !input humidity_level
-          sequence:
-            - if:
-                - condition: state
-                  entity_id: !input fan_entity
-                  state: "off"
-              then:
-                - service: fan.turn_on
-                  target:
-                    entity_id: !input fan_entity
-        - conditions:
-            - condition: numeric_state
-              entity_id: !input humidity_sensor
-              below: !input humidity_level
-          sequence:
-            - if:
-                - condition: state
-                  entity_id: !input fan_entity
-                  state: "on"
-              then:
-                - service: fan.turn_off
-                  target:
-                    entity_id: !input fan_entity
-  mode: restart
+    - if:
+        - condition: trigger
+          id:
+            - "above"
+      then:
+        - service: fan.turn_on
+          target:
+            entity_id: !input fan_entity
+      else:
+        - service: fan.turn_off
+          target:
+            entity_id: !input fan_entity
   ```
 context:
   conversation_trace:
@@ -141,7 +124,7 @@ context:
         turn the fan on if it is already on, and should not turn the fan off when it is
         already off.
       context:
-        id: 01M83N2TJMQX05MMESDNA1R55R
+        id: 01M83N2TJGH29ZD7X40DGTM4VC
         parent_id: null
         user_id: null
       conversation_id: null
@@ -150,7 +133,7 @@ context:
       language: en
       agent_id: conversation.mock_title
       extra_system_prompt: null
-    timestamp: 2026-11-23 07:31:45.876399+00:00
+    timestamp: 2026-11-23 07:31:45.872726+00:00
   - event_type: agent_detail
     data:
       messages:
@@ -163,7 +146,7 @@ context:
           with ```yaml and end with ``` because your answer will be parsed by code. It
           is very important to stick to the format.
           Current time is 23:31:45. Today's date is 2026-11-22.
-        created: 2026-11-23 07:31:45.879307+00:00
+        created: 2026-11-23 07:31:45.876286+00:00
       - role: user
         content: |
           # Humidity Fan
@@ -195,28 +178,28 @@ context:
           turn the fan on if it is already on, and should not turn the fan off when it is
           already off.
         attachments: null
-        created: 2026-11-23 07:31:45.876536+00:00
+        created: 2026-11-23 07:31:45.872894+00:00
       - role: assistant
         agent_id: conversation.mock_title
         content: |-
           ```yaml
           blueprint:
             name: Humidity Fan Control
-            description: Turns on a fan when humidity exceeds a threshold and turns it off when humidity drops below the threshold.
+            description: >-
+              Controls a fan based on humidity sensor readings. Turns the fan on when
+              humidity exceeds a threshold and off when it drops below the threshold.
             domain: automation
             input:
               humidity_sensor:
                 name: Humidity Sensor
-                description: The sensor entity that measures humidity.
                 selector:
                   entity:
                     filter:
                       - domain: sensor
                         device_class: humidity
-                        state_class: measurement
               humidity_level:
                 name: Humidity Threshold
-                description: The humidity level above which the fan should turn on.
+                description: "Humidity percentage above which the fan turns on."
                 selector:
                   number:
                     min: 0
@@ -226,7 +209,6 @@ context:
                     mode: slider
               fan_entity:
                 name: Fan Entity
-                description: The fan entity to control.
                 selector:
                   entity:
                     filter:
@@ -239,44 +221,28 @@ context:
             - platform: numeric_state
               entity_id: !input humidity_sensor
               below: !input humidity_level
-              for:
-                seconds: 30 # Delay to avoid rapid toggling due to minor fluctuations
+
+          condition: []
 
           action:
-            - choose:
-                - conditions:
-                    - condition: numeric_state
-                      entity_id: !input humidity_sensor
-                      above: !input humidity_level
-                  sequence:
-                    - if:
-                        - condition: state
-                          entity_id: !input fan_entity
-                          state: "off"
-                      then:
-                        - service: fan.turn_on
-                          target:
-                            entity_id: !input fan_entity
-                - conditions:
-                    - condition: numeric_state
-                      entity_id: !input humidity_sensor
-                      below: !input humidity_level
-                  sequence:
-                    - if:
-                        - condition: state
-                          entity_id: !input fan_entity
-                          state: "on"
-                      then:
-                        - service: fan.turn_off
-                          target:
-                            entity_id: !input fan_entity
-          mode: restart
+            - if:
+                - condition: trigger
+                  id:
+                    - "above"
+              then:
+                - service: fan.turn_on
+                  target:
+                    entity_id: !input fan_entity
+              else:
+                - service: fan.turn_off
+                  target:
+                    entity_id: !input fan_entity
           ```
         thinking_content: null
         tool_calls: null
         native: null
-        created: 2026-11-23 07:31:51.748907+00:00
+        created: 2026-11-23 07:31:50.336461+00:00
       tools: null
-    timestamp: 2026-11-23 07:31:45.879324+00:00
-  duration_ms: 5872.983
+    timestamp: 2026-11-23 07:31:45.876305+00:00
+  duration_ms: 4464.254
   tries: 1

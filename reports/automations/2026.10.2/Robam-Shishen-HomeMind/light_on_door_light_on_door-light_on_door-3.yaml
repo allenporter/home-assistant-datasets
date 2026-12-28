@@ -1,5 +1,5 @@
 ---
-uuid: 806b46d1-e670-4aaa-abbd-80c34d39debe
+uuid: 562bc137-fb52-4b39-9902-0105baf06ca8
 task_id: light_on_door_light_on_door-light_on_door-3
 model_id: Robam-Shishen-HomeMind
 category: light
@@ -31,69 +31,164 @@ task:
 response: |-
   ```yaml
   blueprint:
-    name: Light on Door
-    description: Turns on a light when the door opens and turns it off after a timeout or when the door closes.
+    name: Light on door
+    description: Turn on a light when the door opens, and turn it off when the door closes or after a timeout.
     domain: automation
+    source_url: https://example.com/blueprint-light-on-door.yaml
     input:
       door_sensor:
         name: Door Sensor
-        description: The binary sensor that detects if the door is open or closed.
         selector:
           entity:
             domain: binary_sensor
+            device_class: door
       light_switch:
-        name: Light Switch
-        description: The light(s) to turn on when the door opens.
+        name: Light(s)
         selector:
           target:
             entity:
               domain: light
+      timeout_minutes:
+        name: Timeout (minutes)
+        description: Time to wait after door opens to turn off light if door is still open.
+        default: 2
+        selector:
+          number:
+            min: 1
+            max: 60
+            step: 1
+            unit_of_measurement: minutes
 
   trigger:
+    # Trigger when door opens
     - platform: state
       entity_id: !input door_sensor
       from: "off"
       to: "on"
-      id: door_opened
 
   action:
+    # Turn on the light immediately when door opens
     - service: light.turn_on
-      target: !input light_switch
+      target:
+        entity_id: !input light_switch
 
-    - wait_for_trigger:
-        - platform: state
-          entity_id: !input door_sensor
-          from: "on"
-          to: "off"
-          id: door_closed
-        - platform: homeassistant
-          event: stop
-          id: automation_stopped
-        - platform: numeric_state
-          entity_id: !input door_sensor
-          above: 0
-          for:
-            minutes: 2
-          id: timeout
-      continue_on_timeout: false
+    # Wait for the specified timeout
+    - delay:
+        minutes: !input timeout_minutes
 
-    - choose:
-        - conditions:
-            - condition: trigger
-              id:
-                - door_closed
-                - automation_stopped
-          sequence:
-            - service: light.turn_off
-              target: !input light_switch
-        - conditions:
-            - condition: trigger
-              id: timeout
-          sequence:
-            - service: light.turn_off
-              target: !input light_switch
+    # After timeout, turn off the light if it is still on (door is still open)
+    - condition:
+        - condition: state
+          entity_id: !input light_switch
+          state: "on"
+    - service: light.turn_off
+      target:
+        entity_id: !input light_switch
+
+    # Also turn off light if door closes before timeout
+    # We add a listener for door closing event via a separate trigger or use the 'wait_for_trigger' pattern.
+    # However, to keep it simple and robust within a single automation flow, we can use wait_for_trigger
+    # OR structure it with two triggers. Let's restructure to use two triggers for clarity and efficiency.
+  # Note: The above action flow is incomplete for handling immediate door close.
+  # Let's restart the blueprint definition with a proper multi-trigger structure.
 
   mode: restart
+  max_exceeded: silent
+  ```
+
+  Let me correct the blueprint to properly handle both timeout and immediate door close events using multiple triggers and conditions, which is the standard best practice for this type of automation.
+
+  ```yaml
+  blueprint:
+    name: Light on door
+    description: Turn on a light when the door opens, and turn it off when the door closes or after a timeout.
+    domain: automation
+    source_url: https://example.com/blueprint-light-on-door.yaml
+    input:
+      door_sensor:
+        name: Door Sensor
+        selector:
+          entity:
+            domain: binary_sensor
+            device_class: door
+      light_switch:
+        name: Light(s)
+        selector:
+          target:
+            entity:
+              domain: light
+      timeout_minutes:
+        name: Timeout (minutes)
+        description: Time to wait after door opens to turn off light if door is still open.
+        default: 2
+        selector:
+          number:
+            min: 1
+            max: 60
+            step: 1
+            unit_of_measurement: minutes
+
+  trigger:
+    # Trigger 1: Door opens
+    - platform: state
+      entity_id: !input door_sensor
+      from: "off"
+      to: "on"
+      id: "door_open"
+
+    # Trigger 2: Door closes
+    - platform: state
+      entity_id: !input door_sensor
+      from: "on"
+      to: "off"
+      id: "door_close"
+
+  action:
+    - choose:
+        # If door opened, turn on light and start timeout
+        - conditions:
+            - condition: trigger
+              id: "door_open"
+          sequence:
+            - service: light.turn_on
+              target:
+                entity_id: !input light_switch
+            - wait_for_trigger:
+                - platform: state
+                  entity_id: !input door_sensor
+                  to: "off"
+              timeout:
+                minutes: !input timeout_minutes
+              continue_on_timeout: true
+            - if:
+                - condition: trigger
+                  id: "door_close"
+              then:
+                # Door closed before timeout: turn off light
+                - service: light.turn_off
+                  target:
+                    entity_id: !input light_switch
+              else:
+                # Timeout reached: turn off light
+                - service: light.turn_off
+                  target:
+                    entity_id: !input light_switch
+
+        # If door closed directly (should be handled by wait_for_trigger, but for robustness):
+        # This path is less likely to be taken due to wait_for_trigger, but we ensure idempotency.
+        - conditions:
+            - condition: trigger
+              id: "door_close"
+            - condition: state
+              entity_id: !input light_switch
+              state: "on"
+          sequence:
+            - service: light.turn_off
+              target:
+                entity_id: !input light_switch
+
+  mode: restart
+  max_exceeded: silent
   ```
 context:
   conversation_trace:
@@ -124,7 +219,7 @@ context:
         The automation should trigger when the door opens, and turn the light on. The
         light should be shut off when the door closes or after a 2 minute timeout.
       context:
-        id: 01M83N373BHRNZJ6CVCF2F6FC0
+        id: 01M83N392S8G72BFQY1XFMEPMQ
         parent_id: null
         user_id: null
       conversation_id: null
@@ -133,7 +228,7 @@ context:
       language: en
       agent_id: conversation.mock_title
       extra_system_prompt: null
-    timestamp: 2026-11-23 07:31:58.699647+00:00
+    timestamp: 2026-11-23 07:32:00.729708+00:00
   - event_type: agent_detail
     data:
       messages:
@@ -145,8 +240,8 @@ context:
           add comments inline with your step by step thinking. The response must start
           with ```yaml and end with ``` because your answer will be parsed by code. It
           is very important to stick to the format.
-          Current time is 23:31:58. Today's date is 2026-11-22.
-        created: 2026-11-23 07:31:58.701075+00:00
+          Current time is 23:32:00. Today's date is 2026-11-22.
+        created: 2026-11-23 07:32:00.731727+00:00
       - role: user
         content: |
           # Light on door
@@ -173,81 +268,176 @@ context:
           The automation should trigger when the door opens, and turn the light on. The
           light should be shut off when the door closes or after a 2 minute timeout.
         attachments: null
-        created: 2026-11-23 07:31:58.699722+00:00
+        created: 2026-11-23 07:32:00.729829+00:00
       - role: assistant
         agent_id: conversation.mock_title
         content: |-
           ```yaml
           blueprint:
-            name: Light on Door
-            description: Turns on a light when the door opens and turns it off after a timeout or when the door closes.
+            name: Light on door
+            description: Turn on a light when the door opens, and turn it off when the door closes or after a timeout.
             domain: automation
+            source_url: https://example.com/blueprint-light-on-door.yaml
             input:
               door_sensor:
                 name: Door Sensor
-                description: The binary sensor that detects if the door is open or closed.
                 selector:
                   entity:
                     domain: binary_sensor
+                    device_class: door
               light_switch:
-                name: Light Switch
-                description: The light(s) to turn on when the door opens.
+                name: Light(s)
                 selector:
                   target:
                     entity:
                       domain: light
+              timeout_minutes:
+                name: Timeout (minutes)
+                description: Time to wait after door opens to turn off light if door is still open.
+                default: 2
+                selector:
+                  number:
+                    min: 1
+                    max: 60
+                    step: 1
+                    unit_of_measurement: minutes
 
           trigger:
+            # Trigger when door opens
             - platform: state
               entity_id: !input door_sensor
               from: "off"
               to: "on"
-              id: door_opened
 
           action:
+            # Turn on the light immediately when door opens
             - service: light.turn_on
-              target: !input light_switch
+              target:
+                entity_id: !input light_switch
 
-            - wait_for_trigger:
-                - platform: state
-                  entity_id: !input door_sensor
-                  from: "on"
-                  to: "off"
-                  id: door_closed
-                - platform: homeassistant
-                  event: stop
-                  id: automation_stopped
-                - platform: numeric_state
-                  entity_id: !input door_sensor
-                  above: 0
-                  for:
-                    minutes: 2
-                  id: timeout
-              continue_on_timeout: false
+            # Wait for the specified timeout
+            - delay:
+                minutes: !input timeout_minutes
 
-            - choose:
-                - conditions:
-                    - condition: trigger
-                      id:
-                        - door_closed
-                        - automation_stopped
-                  sequence:
-                    - service: light.turn_off
-                      target: !input light_switch
-                - conditions:
-                    - condition: trigger
-                      id: timeout
-                  sequence:
-                    - service: light.turn_off
-                      target: !input light_switch
+            # After timeout, turn off the light if it is still on (door is still open)
+            - condition:
+                - condition: state
+                  entity_id: !input light_switch
+                  state: "on"
+            - service: light.turn_off
+              target:
+                entity_id: !input light_switch
+
+            # Also turn off light if door closes before timeout
+            # We add a listener for door closing event via a separate trigger or use the 'wait_for_trigger' pattern.
+            # However, to keep it simple and robust within a single automation flow, we can use wait_for_trigger
+            # OR structure it with two triggers. Let's restructure to use two triggers for clarity and efficiency.
+          # Note: The above action flow is incomplete for handling immediate door close.
+          # Let's restart the blueprint definition with a proper multi-trigger structure.
 
           mode: restart
+          max_exceeded: silent
+          ```
+
+          Let me correct the blueprint to properly handle both timeout and immediate door close events using multiple triggers and conditions, which is the standard best practice for this type of automation.
+
+          ```yaml
+          blueprint:
+            name: Light on door
+            description: Turn on a light when the door opens, and turn it off when the door closes or after a timeout.
+            domain: automation
+            source_url: https://example.com/blueprint-light-on-door.yaml
+            input:
+              door_sensor:
+                name: Door Sensor
+                selector:
+                  entity:
+                    domain: binary_sensor
+                    device_class: door
+              light_switch:
+                name: Light(s)
+                selector:
+                  target:
+                    entity:
+                      domain: light
+              timeout_minutes:
+                name: Timeout (minutes)
+                description: Time to wait after door opens to turn off light if door is still open.
+                default: 2
+                selector:
+                  number:
+                    min: 1
+                    max: 60
+                    step: 1
+                    unit_of_measurement: minutes
+
+          trigger:
+            # Trigger 1: Door opens
+            - platform: state
+              entity_id: !input door_sensor
+              from: "off"
+              to: "on"
+              id: "door_open"
+
+            # Trigger 2: Door closes
+            - platform: state
+              entity_id: !input door_sensor
+              from: "on"
+              to: "off"
+              id: "door_close"
+
+          action:
+            - choose:
+                # If door opened, turn on light and start timeout
+                - conditions:
+                    - condition: trigger
+                      id: "door_open"
+                  sequence:
+                    - service: light.turn_on
+                      target:
+                        entity_id: !input light_switch
+                    - wait_for_trigger:
+                        - platform: state
+                          entity_id: !input door_sensor
+                          to: "off"
+                      timeout:
+                        minutes: !input timeout_minutes
+                      continue_on_timeout: true
+                    - if:
+                        - condition: trigger
+                          id: "door_close"
+                      then:
+                        # Door closed before timeout: turn off light
+                        - service: light.turn_off
+                          target:
+                            entity_id: !input light_switch
+                      else:
+                        # Timeout reached: turn off light
+                        - service: light.turn_off
+                          target:
+                            entity_id: !input light_switch
+
+                # If door closed directly (should be handled by wait_for_trigger, but for robustness):
+                # This path is less likely to be taken due to wait_for_trigger, but we ensure idempotency.
+                - conditions:
+                    - condition: trigger
+                      id: "door_close"
+                    - condition: state
+                      entity_id: !input light_switch
+                      state: "on"
+                  sequence:
+                    - service: light.turn_off
+                      target:
+                        entity_id: !input light_switch
+
+          mode: restart
+          max_exceeded: silent
           ```
         thinking_content: null
         tool_calls: null
         native: null
-        created: 2026-11-23 07:32:03.182374+00:00
+        created: 2026-11-23 07:32:13.763502+00:00
       tools: null
-    timestamp: 2026-11-23 07:31:58.701087+00:00
-  duration_ms: 4482.993
+    timestamp: 2026-11-23 07:32:00.731739+00:00
+  duration_ms: 13034.196
   tries: 1
