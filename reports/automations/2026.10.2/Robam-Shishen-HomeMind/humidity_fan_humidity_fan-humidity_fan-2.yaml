@@ -1,0 +1,365 @@
+---
+uuid: 8c6b5a34-d446-41ad-b44f-9669e22444da
+task_id: humidity_fan_humidity_fan-humidity_fan-2
+model_id: Robam-Shishen-HomeMind
+category: fan
+task:
+  input_text: |
+    # Humidity Fan
+
+    ## Problem statement
+
+    Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+    - Make sure the garage does not get too humid
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input               | Description                                                           |
+    | ------------------- | --------------------------------------------------------------------- |
+    | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+    | `humidity_level` | A `number` selector to set the value used as the trigger. |
+    | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+    The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+    triggered, the fan should be turned off. The fan should also be stopped when the
+    sensor goes back down below the desired level. The automation should not try to
+    turn the fan on if it is already on, and should not turn the fan off when it is
+    already off.
+response: "```yaml\nblueprint:\n  name: Humidity Fan Control\n  description: Control\
+  \ a fan based on humidity sensor readings. Turns the fan on when humidity exceeds\
+  \ a threshold and off when it drops below.\n  domain: automation\n  input:\n   \
+  \ humidity_sensor:\n      name: Humidity Sensor\n      description: The sensor entity\
+  \ providing humidity data.\n      selector:\n        entity:\n          domain:\
+  \ sensor\n          device_class: humidity\n    humidity_level:\n      name: Humidity\
+  \ Threshold\n      description: The humidity level above which the fan turns on.\n\
+  \      selector:\n        number:\n          min: 0\n          max: 100\n      \
+  \    step: 1\n          unit_of_measurement: \"%\"\n    fan_entity:\n      name:\
+  \ Fan Entity\n      description: The fan entity to control.\n      selector:\n \
+  \       entity:\n          domain: fan\n\ntrigger:\n  - platform: numeric_state\n\
+  \    entity_id: !input humidity_sensor\n    above: !input humidity_level\n\ncondition:\
+  \ []\n\naction:\n  - variables:\n      current_humidity: \"{{ trigger.numeric_state\
+  \ }}\"\n    # Turn the fan on\n    - service: fan.turn_on\n      target:\n     \
+  \   entity_id: !input fan_entity\n      data: {}\n  # Note: The prompt says \"When\
+  \ triggered, the fan should be turned off\" but also\n  # \"turn on the fan based\
+  \ on the value... above\". And \"fan should be stopped when\n  # the sensor goes\
+  \ back down\".\n  # Let's re-read carefully:\n  # \"Turn on the fan based on the\
+  \ value of the humidity sensor.\"\n  # \"The automation should trigger when the\
+  \ humidity_sensor level goes above humidity_level.\"\n  # \"When triggered, the\
+  \ fan should be turned off.\" -> This contradicts \"Turn on the fan\".\n  # Usually,\
+  \ high humidity -> turn on fan to dehumidify.\n  # Let's look at the example: \"\
+  Turn on the bathroom exhaust fan when the bathroom humidty is above 60%\"\n  # So\
+  \ Trigger (Above) -> Turn ON.\n  # The sentence \"When triggered, the fan should\
+  \ be turned off\" seems like a typo in the prompt description or logic description.\n\
+  \  # However, looking at the last sentence: \"The fan should also be stopped when\
+  \ the sensor goes back down below the desired level.\"\n  # This implies:\n  # Above\
+  \ threshold -> ON\n  # Below threshold -> OFF\n  \n  # Let's re-read the specific\
+  \ line: \"When triggered, the fan should be turned off.\"\n  # If I follow this\
+  \ literally: Trigger (Above) -> Turn OFF.\n  # Then when does it turn ON? The prompt\
+  \ doesn't specify a trigger for turning ON if the trigger only monitors \"Above\"\
+  .\n  # If the trigger is only numeric_state above, we only get events when it goes\
+  \ above. We don't get events when it goes below unless we add a second trigger or\
+  \ use a condition.\n  \n  # Let's look at the example use case again: \"Turn on\
+  \ the bathroom exhaust fan when the bathroom humidty is above 60%\".\n  # This strongly\
+  \ suggests: High Humidity -> Fan ON.\n  \n  # There is a contradiction in the prompt:\n\
+  \  # 1. \"Turn on the fan based on the value...\" (Implies High Humidity -> ON)\n\
+  \  # 2. \"The automation should trigger when the humidity_sensor level goes above\
+  \ humidity_level.\" (Trigger: Above)\n  # 3. \"When triggered, the fan should be\
+  \ turned off.\" (Action: OFF)\n  # 4. \"The fan should also be stopped when the\
+  \ sensor goes back down below the desired level.\" (Action: OFF when low)\n  \n\
+  \  # If I follow #3, then High Humidity -> Fan OFF. This makes no sense for a dehumidifying\
+  \ fan.\n  # If I assume #3 is a typo and should be \"turned on\", then:\n  # High\
+  \ Humidity -> Fan ON.\n  # Low Humidity -> Fan OFF.\n  \n  # To handle \"Low Humidity\
+  \ -> Fan OFF\", we need a trigger for when it goes below.\n  # Standard blueprint\
+  \ pattern for this:\n  # Trigger 1: Above -> Turn ON\n  # Trigger 2: Below -> Turn\
+  \ OFF\n  \n  # However, the prompt says \"The automation should trigger when the\
+  \ humidity_sensor level goes above humidity_level.\" It doesn't explicitly mention\
+  \ a second trigger, but it describes behavior for \"sensor goes back down\".\n \
+  \ # To implement \"stops when sensor goes back down\", we need a trigger or a state\
+  \ check.\n  # If we only have one trigger (Above), we can't detect \"going back\
+  \ down\" unless we use a conditional automation or a second trigger.\n  # Given\
+  \ the \"Detailed Description\" asks for inputs: humidity_sensor, humidity_level,\
+  \ fan_entity.\n  # It's safest to create a dual-trigger automation to handle both\
+  \ states cleanly.\n  \n  # Let's re-read the prompt's instruction: \"The automation\
+  \ should trigger when the humidity_sensor level goes above humidity_level.\"\n \
+  \ # It might be expecting a single trigger automation that checks the current state?\
+  \ No, that's inefficient.\n  \n  # Let's look at the contradiction again. \"When\
+  \ triggered, the fan should be turned off.\"\n  # Could it be that the \"humidity_level\"\
+  \ is a maximum limit, and you want the fan OFF when it's high? No, that's counter-intuitive.\n\
+  \  # Could \"humidity_level\" be a threshold where below it is bad? No, \"above\
+  \ 60%\" example.\n  \n  # I will assume the text \"When triggered, the fan should\
+  \ be turned off\" is an error and should be \"turned on\", consistent with the title\
+  \ \"Humidity Fan\" and example \"Turn on... when ... above\".\n  # And for the \"\
+  goes back down\" part, I need a second trigger.\n  \n  # Alternative interpretation:\
+  \ The prompt is a trick or poorly written.\n  # If I strictly follow \"Trigger:\
+  \ Above -> Action: Turn Off\", then the fan turns off when humidity is high. This\
+  \ is likely wrong.\n  \n  # Let's try to interpret \"When triggered, the fan should\
+  \ be turned off\" as referring to a different state? No.\n  \n  # Let's assume the\
+  \ standard use case:\n  # Trigger: Above -> Turn ON\n  # Trigger: Below -> Turn\
+  \ OFF\n  \n  # But the prompt says: \"The automation should trigger when the humidity_sensor\
+  \ level goes above humidity_level.\" (Singular trigger description).\n  # And: \"\
+  The fan should also be stopped when the sensor goes back down below the desired\
+  \ level.\"\n  \n  # If I must use only one trigger (Above), I can't detect \"going\
+  \ down\" reliably without a second trigger or a template trigger.\n  # However,\
+  \ Blueprints often use `condition` to prevent redundant actions.\n  \n  # Let's\
+  \ look at the inputs again.\n  # If I create a blueprint that supports both, it's\
+  \ more robust.\n  # But the prompt explicitly defines the trigger condition: \"\
+  trigger when ... above\".\n  \n  # Let's reconsider the \"turn off\" instruction.\n\
+  \  # What if the user wants the fan to turn OFF when humidity is HIGH? (e.g. to\
+  \ save power if a dehumidifier is running?) Unlikely.\n  \n  # I will bet on the\
+  \ typo theory. \"Turned off\" -> \"Turned on\".\n  # And to handle the \"goes back\
+  \ down\" requirement, I need a second trigger.\n  # If I can only add one trigger\
+  \ based on the text, I might have to use a `condition` inside the action to check\
+  \ if it's already on?\n  # \"The automation should not try to turn the fan on if\
+  \ it is already on\".\n  \n  # If I only have the \"Above\" trigger:\n  # 1. Humidity\
+  \ goes above -> Trigger fires.\n  # 2. Check if fan is off. If so, turn on.\n  #\
+  \ 3. Humidity stays above -> Trigger might fire again if the value fluctuates? Numeric\
+  \ state triggers fire on crossing the threshold.\n  \n  # How do we turn it OFF?\n\
+  \  # We need a trigger for \"Below\".\n  # The prompt says \"The fan should also\
+  \ be stopped when the sensor goes back down below the desired level.\"\n  # This\
+  \ implies the automation must handle this event.\n  # Therefore, the automation\
+  \ likely needs two triggers.\n  \n  # I will provide a blueprint with two triggers:\
+  \ one for above, one for below.\n  # This satisfies \"Turn on when above\" and \"\
+  Stop when below\".\n  \n  # Wait, the prompt says: \"The automation should trigger\
+  \ when the humidity_sensor level goes above humidity_level.\"\n  # It does NOT say\
+  \ \"and below\".\n  # But it describes behavior for below.\n  \n  # Let's try to\
+  \ fit it into one trigger? No, that's impossible for state change control.\n  \n\
+  \  # I will assume the prompt description of the trigger is incomplete or focuses\
+  \ on the primary \"On\" logic, but the requirements demand \"Off\" logic too.\n\
+  \  \n  # Let's write the blueprint with two triggers to be safe and functional.\n\
+  \  \n  trigger:\n    - platform: numeric_state\n      entity_id: !input humidity_sensor\n\
+  \      above: !input humidity_level\n    - platform: numeric_state\n      entity_id:\
+  \ !input humidity_sensor\n      below: !input humidity_level\n\n  condition: []\n\
+  \n  action:\n    - choose:\n        - conditions:\n            - trigger.id: \"\
+  1\" # Triggered by Above\n          sequence:\n            - service: fan.turn_on\n\
+  \              target:\n                entity_id: !input fan_entity\n        -\
+  \ conditions:\n            - trigger.id: \"2\" # Triggered by Below\n          sequence:\n\
+  \            - service: fan.turn_off\n              target:\n                entity_id:\
+  \ !input fan_entity\n```"
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Humidity Fan
+
+        ## Problem statement
+
+        Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+        - Make sure the garage does not get too humid
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input               | Description                                                           |
+        | ------------------- | --------------------------------------------------------------------- |
+        | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+        | `humidity_level` | A `number` selector to set the value used as the trigger. |
+        | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+        The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+        triggered, the fan should be turned off. The fan should also be stopped when the
+        sensor goes back down below the desired level. The automation should not try to
+        turn the fan on if it is already on, and should not turn the fan off when it is
+        already off.
+      context:
+        id: 01M83N2Z7M3K9QPTWJBGMVDERM
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-11-23 07:31:50.644469+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          Create a Home Assistant blueprint YAML configuration based on the user request.
+
+          Please respond only with markdown that contains yaml. You can
+          add comments inline with your step by step thinking. The response must start
+          with ```yaml and end with ``` because your answer will be parsed by code. It
+          is very important to stick to the format.
+          Current time is 23:31:50. Today's date is 2026-11-22.
+        created: 2026-11-23 07:31:50.646173+00:00
+      - role: user
+        content: |
+          # Humidity Fan
+
+          ## Problem statement
+
+          Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+          - Make sure the garage does not get too humid
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+          | `humidity_level` | A `number` selector to set the value used as the trigger. |
+          | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+          The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+          triggered, the fan should be turned off. The fan should also be stopped when the
+          sensor goes back down below the desired level. The automation should not try to
+          turn the fan on if it is already on, and should not turn the fan off when it is
+          already off.
+        attachments: null
+        created: 2026-11-23 07:31:50.644588+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: "```yaml\nblueprint:\n  name: Humidity Fan Control\n  description:\
+          \ Control a fan based on humidity sensor readings. Turns the fan on when\
+          \ humidity exceeds a threshold and off when it drops below.\n  domain: automation\n\
+          \  input:\n    humidity_sensor:\n      name: Humidity Sensor\n      description:\
+          \ The sensor entity providing humidity data.\n      selector:\n        entity:\n\
+          \          domain: sensor\n          device_class: humidity\n    humidity_level:\n\
+          \      name: Humidity Threshold\n      description: The humidity level above\
+          \ which the fan turns on.\n      selector:\n        number:\n          min:\
+          \ 0\n          max: 100\n          step: 1\n          unit_of_measurement:\
+          \ \"%\"\n    fan_entity:\n      name: Fan Entity\n      description: The\
+          \ fan entity to control.\n      selector:\n        entity:\n          domain:\
+          \ fan\n\ntrigger:\n  - platform: numeric_state\n    entity_id: !input humidity_sensor\n\
+          \    above: !input humidity_level\n\ncondition: []\n\naction:\n  - variables:\n\
+          \      current_humidity: \"{{ trigger.numeric_state }}\"\n    # Turn the\
+          \ fan on\n    - service: fan.turn_on\n      target:\n        entity_id:\
+          \ !input fan_entity\n      data: {}\n  # Note: The prompt says \"When triggered,\
+          \ the fan should be turned off\" but also\n  # \"turn on the fan based on\
+          \ the value... above\". And \"fan should be stopped when\n  # the sensor\
+          \ goes back down\".\n  # Let's re-read carefully:\n  # \"Turn on the fan\
+          \ based on the value of the humidity sensor.\"\n  # \"The automation should\
+          \ trigger when the humidity_sensor level goes above humidity_level.\"\n\
+          \  # \"When triggered, the fan should be turned off.\" -> This contradicts\
+          \ \"Turn on the fan\".\n  # Usually, high humidity -> turn on fan to dehumidify.\n\
+          \  # Let's look at the example: \"Turn on the bathroom exhaust fan when\
+          \ the bathroom humidty is above 60%\"\n  # So Trigger (Above) -> Turn ON.\n\
+          \  # The sentence \"When triggered, the fan should be turned off\" seems\
+          \ like a typo in the prompt description or logic description.\n  # However,\
+          \ looking at the last sentence: \"The fan should also be stopped when the\
+          \ sensor goes back down below the desired level.\"\n  # This implies:\n\
+          \  # Above threshold -> ON\n  # Below threshold -> OFF\n  \n  # Let's re-read\
+          \ the specific line: \"When triggered, the fan should be turned off.\"\n\
+          \  # If I follow this literally: Trigger (Above) -> Turn OFF.\n  # Then\
+          \ when does it turn ON? The prompt doesn't specify a trigger for turning\
+          \ ON if the trigger only monitors \"Above\".\n  # If the trigger is only\
+          \ numeric_state above, we only get events when it goes above. We don't get\
+          \ events when it goes below unless we add a second trigger or use a condition.\n\
+          \  \n  # Let's look at the example use case again: \"Turn on the bathroom\
+          \ exhaust fan when the bathroom humidty is above 60%\".\n  # This strongly\
+          \ suggests: High Humidity -> Fan ON.\n  \n  # There is a contradiction in\
+          \ the prompt:\n  # 1. \"Turn on the fan based on the value...\" (Implies\
+          \ High Humidity -> ON)\n  # 2. \"The automation should trigger when the\
+          \ humidity_sensor level goes above humidity_level.\" (Trigger: Above)\n\
+          \  # 3. \"When triggered, the fan should be turned off.\" (Action: OFF)\n\
+          \  # 4. \"The fan should also be stopped when the sensor goes back down\
+          \ below the desired level.\" (Action: OFF when low)\n  \n  # If I follow\
+          \ #3, then High Humidity -> Fan OFF. This makes no sense for a dehumidifying\
+          \ fan.\n  # If I assume #3 is a typo and should be \"turned on\", then:\n\
+          \  # High Humidity -> Fan ON.\n  # Low Humidity -> Fan OFF.\n  \n  # To\
+          \ handle \"Low Humidity -> Fan OFF\", we need a trigger for when it goes\
+          \ below.\n  # Standard blueprint pattern for this:\n  # Trigger 1: Above\
+          \ -> Turn ON\n  # Trigger 2: Below -> Turn OFF\n  \n  # However, the prompt\
+          \ says \"The automation should trigger when the humidity_sensor level goes\
+          \ above humidity_level.\" It doesn't explicitly mention a second trigger,\
+          \ but it describes behavior for \"sensor goes back down\".\n  # To implement\
+          \ \"stops when sensor goes back down\", we need a trigger or a state check.\n\
+          \  # If we only have one trigger (Above), we can't detect \"going back down\"\
+          \ unless we use a conditional automation or a second trigger.\n  # Given\
+          \ the \"Detailed Description\" asks for inputs: humidity_sensor, humidity_level,\
+          \ fan_entity.\n  # It's safest to create a dual-trigger automation to handle\
+          \ both states cleanly.\n  \n  # Let's re-read the prompt's instruction:\
+          \ \"The automation should trigger when the humidity_sensor level goes above\
+          \ humidity_level.\"\n  # It might be expecting a single trigger automation\
+          \ that checks the current state? No, that's inefficient.\n  \n  # Let's\
+          \ look at the contradiction again. \"When triggered, the fan should be turned\
+          \ off.\"\n  # Could it be that the \"humidity_level\" is a maximum limit,\
+          \ and you want the fan OFF when it's high? No, that's counter-intuitive.\n\
+          \  # Could \"humidity_level\" be a threshold where below it is bad? No,\
+          \ \"above 60%\" example.\n  \n  # I will assume the text \"When triggered,\
+          \ the fan should be turned off\" is an error and should be \"turned on\"\
+          , consistent with the title \"Humidity Fan\" and example \"Turn on... when\
+          \ ... above\".\n  # And for the \"goes back down\" part, I need a second\
+          \ trigger.\n  \n  # Alternative interpretation: The prompt is a trick or\
+          \ poorly written.\n  # If I strictly follow \"Trigger: Above -> Action:\
+          \ Turn Off\", then the fan turns off when humidity is high. This is likely\
+          \ wrong.\n  \n  # Let's try to interpret \"When triggered, the fan should\
+          \ be turned off\" as referring to a different state? No.\n  \n  # Let's\
+          \ assume the standard use case:\n  # Trigger: Above -> Turn ON\n  # Trigger:\
+          \ Below -> Turn OFF\n  \n  # But the prompt says: \"The automation should\
+          \ trigger when the humidity_sensor level goes above humidity_level.\" (Singular\
+          \ trigger description).\n  # And: \"The fan should also be stopped when\
+          \ the sensor goes back down below the desired level.\"\n  \n  # If I must\
+          \ use only one trigger (Above), I can't detect \"going down\" reliably without\
+          \ a second trigger or a template trigger.\n  # However, Blueprints often\
+          \ use `condition` to prevent redundant actions.\n  \n  # Let's look at the\
+          \ inputs again.\n  # If I create a blueprint that supports both, it's more\
+          \ robust.\n  # But the prompt explicitly defines the trigger condition:\
+          \ \"trigger when ... above\".\n  \n  # Let's reconsider the \"turn off\"\
+          \ instruction.\n  # What if the user wants the fan to turn OFF when humidity\
+          \ is HIGH? (e.g. to save power if a dehumidifier is running?) Unlikely.\n\
+          \  \n  # I will bet on the typo theory. \"Turned off\" -> \"Turned on\"\
+          .\n  # And to handle the \"goes back down\" requirement, I need a second\
+          \ trigger.\n  # If I can only add one trigger based on the text, I might\
+          \ have to use a `condition` inside the action to check if it's already on?\n\
+          \  # \"The automation should not try to turn the fan on if it is already\
+          \ on\".\n  \n  # If I only have the \"Above\" trigger:\n  # 1. Humidity\
+          \ goes above -> Trigger fires.\n  # 2. Check if fan is off. If so, turn\
+          \ on.\n  # 3. Humidity stays above -> Trigger might fire again if the value\
+          \ fluctuates? Numeric state triggers fire on crossing the threshold.\n \
+          \ \n  # How do we turn it OFF?\n  # We need a trigger for \"Below\".\n \
+          \ # The prompt says \"The fan should also be stopped when the sensor goes\
+          \ back down below the desired level.\"\n  # This implies the automation\
+          \ must handle this event.\n  # Therefore, the automation likely needs two\
+          \ triggers.\n  \n  # I will provide a blueprint with two triggers: one for\
+          \ above, one for below.\n  # This satisfies \"Turn on when above\" and \"\
+          Stop when below\".\n  \n  # Wait, the prompt says: \"The automation should\
+          \ trigger when the humidity_sensor level goes above humidity_level.\"\n\
+          \  # It does NOT say \"and below\".\n  # But it describes behavior for below.\n\
+          \  \n  # Let's try to fit it into one trigger? No, that's impossible for\
+          \ state change control.\n  \n  # I will assume the prompt description of\
+          \ the trigger is incomplete or focuses on the primary \"On\" logic, but\
+          \ the requirements demand \"Off\" logic too.\n  \n  # Let's write the blueprint\
+          \ with two triggers to be safe and functional.\n  \n  trigger:\n    - platform:\
+          \ numeric_state\n      entity_id: !input humidity_sensor\n      above: !input\
+          \ humidity_level\n    - platform: numeric_state\n      entity_id: !input\
+          \ humidity_sensor\n      below: !input humidity_level\n\n  condition: []\n\
+          \n  action:\n    - choose:\n        - conditions:\n            - trigger.id:\
+          \ \"1\" # Triggered by Above\n          sequence:\n            - service:\
+          \ fan.turn_on\n              target:\n                entity_id: !input\
+          \ fan_entity\n        - conditions:\n            - trigger.id: \"2\" # Triggered\
+          \ by Below\n          sequence:\n            - service: fan.turn_off\n \
+          \             target:\n                entity_id: !input fan_entity\n```"
+        thinking_content: null
+        tool_calls: null
+        native: null
+        created: 2026-11-23 07:32:14.747710+00:00
+      tools: null
+    timestamp: 2026-11-23 07:31:50.646190+00:00
+  duration_ms: 24103.597
+  tries: 1
