@@ -1,0 +1,210 @@
+---
+uuid: 1389a4ff-4d61-4555-82d7-f63a3eb5ed39
+task_id: dom1_pl_lights_lights-kitchen_light_off-0
+model_id: inkling-2-mini
+category: light
+task:
+  input_text: Kitchen light off
+  expect_changes:
+    light.kitchen_light:
+      state: 'off'
+      attributes:
+        brightness: null
+        color_mode: null
+response: Kitchen light is off.
+context:
+  unexpected_states: {}
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: Kitchen light off
+      context:
+        id: 01MB3DZ31FAY2019J9SDXJZDDJ
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-30 12:14:28.911171+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Bedroom 1 Light
+            domain: light
+            areas: Bedroom 1
+          - names: Bedroom 2 Light
+            domain: light
+            areas: Bedroom 2
+          - names: Bedroom 3 Light
+            domain: light
+            areas: Bedroom 3
+          - names: Bedroom 4 Light
+            domain: light
+            areas: Bedroom 4
+          - names: Dining Room Light
+            domain: light
+            areas: Dining Room
+          - names: Garden Light
+            domain: light
+            areas: Backyard
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers. It can still run a command later with intent__schedule_command.
+        created: 2026-12-30 12:14:28.919337+00:00
+      - role: user
+        content: Kitchen light off
+        attachments: null
+        created: 2026-12-30 12:14:28.911255+00:00
+      tools:
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x764347210670>, ''domain'': Any(<function
+          string at 0x764347210670>, [<function string at 0x764347210670>], msg=None),
+          ''area'': <function string at 0x764347210670>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x764342917950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x764330fabac0>, [<function string at 0x764347210670>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x764330fa9540>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x764342917950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x764330fab7f0>, [<function string at 0x764347210670>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x764330faa850>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x764347210670>}'
+      - name: intent__schedule_command
+        description: Run a command after a delay. When the delay ends, the command
+          runs on its own, in a new conversation that has no access to this conversation.
+          Before you call this tool, turn the user's request into a complete, standalone
+          command. Replace references such as 'it', 'them', 'there' or 'as we discussed'
+          with the exact devices, areas and values. Do not include the delay in the
+          command.
+        parameters: '{''command'': All(<class ''str''>, <function Strip at 0x764348ed7ab0>,
+          <probatio.validators.comparison.NonEmpty object at 0x764331ba4590>, msg=None),
+          Any(''hours'', ''minutes'', ''seconds'', msg=None): All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None)}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x764342917950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x764330faa620>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x764344766fb0>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+    timestamp: 2026-12-30 12:14:28.919345+00:00
+  - event_type: tool_call
+    data:
+      tool_name: intent__HassTurnOff
+      tool_args:
+        domain:
+        - light
+        name: Kitchen Light
+    timestamp: 2026-12-30 12:14:30.238603+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: Kitchen light off
+        attachments: null
+        created: 2026-12-30 12:14:28.911255+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user wants the kitchen light off. I should use intent__HassTurnOff
+          with name "Kitchen Light" or area "Kitchen". Static context says Kitchen
+          Light in Kitchen area. Prefer passing just name and domain. So call intent__HassTurnOff
+          with name "Kitchen Light", domain ["light"].
+        tool_calls:
+        - tool_name: intent__HassTurnOff
+          tool_args:
+            domain:
+            - light
+            name: Kitchen Light
+          id: call_475545faa7fd459cbf199530
+          external: false
+        native: null
+        created: 2026-12-30 12:14:30.240044+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: call_475545faa7fd459cbf199530
+        tool_name: intent__HassTurnOff
+        result:
+          data:
+            dictitems:
+              speech: {}
+              response_type: action_done
+              data:
+                success:
+                - name: Kitchen Light
+                  type:
+                  - entity
+                  id: light.kitchen_light
+                failed: []
+          error: false
+        created: 2026-12-30 12:14:30.242404+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: Kitchen light is off.
+        thinking_content: The user asked to turn off the kitchen light. The tool returned
+          success. I should confirm briefly.
+        tool_calls: null
+        native: null
+        created: 2026-12-30 12:14:30.828423+00:00
+    timestamp: 2026-12-30 12:14:30.828521+00:00
+  duration_ms: 1917.589
+  tries: 1
