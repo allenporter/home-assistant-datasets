@@ -1,6 +1,7 @@
 """Fixtures for exercising automation solutions."""
 
 import pathlib
+import tempfile
 from collections.abc import Callable, Generator
 from typing import Any
 
@@ -45,6 +46,12 @@ pytest_plugins = [
 def test_path_fixture(request):
     """Fixture to get the dataset name from the currently running test."""
     return pathlib.Path(request.module.__file__).parent
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Use a temporary config directory so tests can write blueprints."""
+    return hass_tmp_config_dir
 
 
 @pytest.fixture
@@ -95,17 +102,47 @@ def blueprint_yaml_fixture(
 
 @pytest.fixture(name="blueprint_content")
 def blueprint_content_fixture(
-    solution_path: str, model_output_blueprint: BlueprintContent | None
-) -> BlueprintContent:
-    """Fixture with the name of the blueprint file to load."""
+    hass_config_dir: str,
+    solution_path: str,
+    model_output_blueprint: BlueprintContent | None,
+) -> Generator[BlueprintContent]:
+    """Write the blueprint under the HA blueprint folder and expose its relative path."""
     if model_output_blueprint is None:
         # We're running against the solution, not a scraped model output
-        return BlueprintContent(
-            status=VALID_BLUEPRINT,
-            filename=solution_path,
-            yaml_content=pathlib.Path(solution_path).read_text(),
+        status = VALID_BLUEPRINT
+        yaml_content = pathlib.Path(solution_path).read_text()
+    else:
+        status = model_output_blueprint.status
+        yaml_content = model_output_blueprint.yaml_content
+
+    if not status.valid or yaml_content is None:
+        yield BlueprintContent(
+            status=status,
+            filename=None,
+            yaml_content=yaml_content,
         )
-    return model_output_blueprint
+        return
+
+    # HA 2026.12 only loads blueprints from config/blueprints/<domain>.
+    blueprint_folder = pathlib.Path(hass_config_dir) / "blueprints" / "automation"
+    blueprint_folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".yaml",
+        dir=blueprint_folder,
+        delete=False,
+    ) as blueprint_file:
+        blueprint_file.write(yaml_content)
+        blueprint_path = pathlib.Path(blueprint_file.name)
+
+    try:
+        yield BlueprintContent(
+            status=status,
+            filename=blueprint_path.name,
+            yaml_content=yaml_content,
+        )
+    finally:
+        blueprint_path.unlink(missing_ok=True)
 
 
 @pytest.fixture(name="automation")
