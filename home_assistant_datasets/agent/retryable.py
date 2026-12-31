@@ -18,7 +18,7 @@ __all__ = [
 _LOGGER = logging.getLogger(__name__)
 
 
-TIMEOUT = 40
+TIMEOUT = 300
 MAX_TRIES = 3
 
 
