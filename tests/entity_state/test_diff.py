@@ -218,3 +218,64 @@ def test_derived_attributes_do_not_mask_real_failure() -> None:
             "got": {"current_position": 0, "state": "closed"},
         }
     }
+
+
+def test_missing_entity_reported_alongside_active_diff() -> None:
+    """A disabled or removed entity is recorded without hiding active entity diffs."""
+
+    mock_get_state = Mock()
+    mock_get_state.get_state.return_value = {
+        "light.kitchen": ENTITY1_ON,
+        "light.front": ENTITY2_ON,
+    }
+
+    diff = EntityStateDiffFixture(mock_get_state)
+    diff.prepare({}, {})
+
+    mock_get_state.get_state.return_value = {
+        "light.front": ENTITY2_OFF,
+    }
+
+    assert diff.get_unexpected_changes() == {
+        "light.kitchen": {
+            "expected": {
+                "state": "on",
+                "brightness": 100,
+                "color_mode": "brightness",
+            },
+            "got": None,
+        },
+        "light.front": {
+            "expected": {
+                "state": "on",
+            },
+            "got": {
+                "state": "off",
+            },
+        },
+    }
+
+
+def test_missing_entity_with_expected_change() -> None:
+    """A missing entity reflects expected changes in the reported diff."""
+
+    mock_get_state = Mock()
+    mock_get_state.get_state.return_value = {
+        "light.kitchen": ENTITY1_ON,
+    }
+
+    diff = EntityStateDiffFixture(mock_get_state)
+    diff.prepare({"light.kitchen": EntityState(state="off")}, {})
+
+    mock_get_state.get_state.return_value = {}
+
+    assert diff.get_unexpected_changes() == {
+        "light.kitchen": {
+            "expected": {
+                "state": "off",
+                "brightness": 100,
+                "color_mode": "brightness",
+            },
+            "got": None,
+        },
+    }

@@ -54,23 +54,22 @@ class EntityStateFixture:
         self._entity_registry = entity_registry
 
     def get_state(self) -> dict[str, EntityState]:
-        """Return the entity entries."""
+        """Return non-empty live states for enabled entities in the config entry."""
         results: dict[str, EntityState] = {}
         for entity_entry in er.async_entries_for_config_entry(
             self._entity_registry, self._config_entry.entry_id
         ):
+            # Admin tools can disable an entity (leaving a stale or missing state)
+            # or remove its state; skip disabled/missing entries and keep
+            # unavailable/unknown states on active entities so diffs report them.
+            if entity_entry.disabled_by is not None:
+                continue
             state = self._hass.states.get(entity_entry.entity_id)
-            assert state
-            assert state.state
+            if state is None or not state.state:
+                continue
             results[entity_entry.entity_id] = EntityState(
                 state=state.state,
                 attributes={str(k): v for k, v in (state.attributes or {}).items()},
-            )
-            assert state.state not in (
-                "unavailable",
-                "unknown",
-            ), (
-                f"Entity id has unavailable state {entity_entry.entity_id}: {state.state}"
             )
 
         return results
