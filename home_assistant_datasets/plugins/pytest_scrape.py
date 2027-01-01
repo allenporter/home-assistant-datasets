@@ -30,7 +30,7 @@ from home_assistant_datasets.scrape import (
     ScrapeConfig,
     write_scrape_context,
 )
-from home_assistant_datasets.yaml_loaders import configure_encoders
+from home_assistant_datasets.yaml_loaders import yaml_dump
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,12 +71,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         type=int,
         help="If set, will sample this many records from the dataset.",
     )
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    """Pytest configuration for this plugin."""
-    # Ensure output formatting is as expected.
-    configure_encoders()
 
 
 def _get_output_dir(config: pytest.Config) -> str:
@@ -198,8 +192,7 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
             }
         entities_dict[entity_id] = found_entity
     synthetic_home_yaml["entities"] = list(entities_dict.values())
-    yaml_contents = yaml.dump(synthetic_home_yaml, explicit_start=True, sort_keys=False)
-    return yaml_contents  # type: ignore[no-any-return]
+    return yaml_dump(synthetic_home_yaml)
 
 
 @pytest.fixture(name="scrape_config", scope="module")
