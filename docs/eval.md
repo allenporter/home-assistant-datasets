@@ -302,9 +302,9 @@ custom directory instead of `models/`.
 | Fixture | Direction | Scope | Purpose |
 | :--- | :--- | :--- | :--- |
 | `model_id` | Required input | `module` | Model ID to load from `models/` (or `--models-dir` / `MODELS_DIR`). |
-| `dataset_card` | Optional input | `module` or `function` | If defined, its `config_entry_data`, `config_entry_options`, and `system_prompt` are merged into `merged_model_config`. |
+| `dataset_card` | Optional input | `module` or `function` | If defined, its `config_entry_data`, `config_entry_options`, and `system_prompt` are merged into `merged_model_config`, and its `components` are set up by `configure_prerequisites`. |
 | `system_prompt` | Optional override | `function` | Overrides the agent system prompt (takes precedence over `dataset_card.system_prompt`). |
-| `configure_prerequisites` | Optional override | `function` | Loads prerequisite HA components (defaults to `homeassistant` and `conversation`). Override to load additional tool-providing components before agent setup. |
+| `configure_prerequisites` | Optional override | `function` | Loads prerequisite HA components (`homeassistant`, `conversation`, and any entries in `dataset_card.components`). Override to load additional tool-providing components before agent setup. |
 | `conversation_context` | Optional override | `function` | Returns the Home Assistant `Context` (or `None`) bound to `agent`. Auto-provisions an admin user when any configured `llm_hass_api` has `requires_admin=True`. |
 | `agent` | Provided | `function` | Ready-to-call `ConversationAgent` wrapping the module-scoped `rate_limited_agent` with `conversation_context` when set. |
 

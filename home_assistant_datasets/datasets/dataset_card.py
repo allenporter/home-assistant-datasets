@@ -70,6 +70,9 @@ class DatasetCard(DataClassYAMLMixin):
     eval_path: str | None = None
     """Optional pytest path override for evaluating scraped outputs."""
 
+    components: list[str] | None = None
+    """Optional Home Assistant components to set up before creating the agent."""
+
     @property
     def dataset_path(self) -> pathlib.Path:
         """Path to use for reading dataset files."""

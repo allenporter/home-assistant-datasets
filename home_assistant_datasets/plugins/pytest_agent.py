@@ -12,11 +12,13 @@ Optional fixtures tests or plugins may define/override to communicate with
 this plugin:
     - `dataset_card` (`DatasetCard`): If present (for example via
       `pytest_scrape`), its `config_entry_data`, `config_entry_options`,
-      and `system_prompt` are merged into `merged_model_config`.
+      and `system_prompt` are merged into `merged_model_config`, and its
+      `components` are set up by `configure_prerequisites`.
     - `system_prompt` (`str | None`): Prompt override; takes precedence
       over `dataset_card.system_prompt`.
     - `configure_prerequisites`: Sets up prerequisite Home Assistant
-      components (defaults to `homeassistant` and `conversation`).
+      components (`homeassistant`, `conversation`, and any components
+      listed in `dataset_card.components`).
     - `conversation_context` (`Context | None`): Home Assistant `Context`
       bound onto `agent` for each test. By default, an admin user `Context`
       is created automatically whenever any configured `llm_hass_api` has
@@ -151,6 +153,18 @@ def system_prompt_fixture() -> None:
     return None
 
 
+def _optional_dataset_card(request: pytest.FixtureRequest) -> DatasetCard | None:
+    """Return the optional dataset_card fixture when defined."""
+    # Optional fixture so the agent plugin can be used without pytest_scrape.
+    try:
+        dataset_card: DatasetCard | None = request.getfixturevalue("dataset_card")
+    except pytest.FixtureLookupError as err:
+        if err.argname != "dataset_card":
+            raise
+        return None
+    return dataset_card
+
+
 @pytest.fixture(name="merged_model_config")
 def merged_model_config_fixture(
     model_config: ModelConfig,
@@ -158,14 +172,7 @@ def merged_model_config_fixture(
     system_prompt: str | None,
 ) -> ModelConfig:
     """Fixture that merges in model settings from the DatasetCard."""
-    # Override any config entry data from the dataset (e.g. changing LLM API).
-    # This is an optional fixture, so we can use the agent plugin independently,
-    # but still allow merging in overrides when available.
-    try:
-        dataset_card: DatasetCard | None = request.getfixturevalue("dataset_card")
-    except pytest.FixtureLookupError:
-        dataset_card = None
-
+    dataset_card = _optional_dataset_card(request)
     effective_prompt = system_prompt or (
         dataset_card.system_prompt if dataset_card is not None else None
     )
@@ -282,10 +289,18 @@ class _ContextAgent(ConversationAgent):
 
 
 @pytest.fixture(name="configure_prerequisites")
-async def configure_prerequisites_fixture(hass: HomeAssistant) -> None:
-    """Fixture to load prerequisite integrations."""
+async def configure_prerequisites_fixture(
+    hass: HomeAssistant,
+    request: pytest.FixtureRequest,
+) -> None:
+    """Load homeassistant, conversation, and any dataset_card.components."""
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
+    dataset_card = _optional_dataset_card(request)
+    for component in (dataset_card.components or ()) if dataset_card else ():
+        assert await async_setup_component(hass, component, {}), (
+            f"Failed to set up component {component!r}"
+        )
 
 
 @pytest.fixture(name="conversation_context")
