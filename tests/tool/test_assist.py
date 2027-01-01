@@ -34,7 +34,7 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
                 "home_assistant_datasets/tool/eval",
                 f"--model_output_dir={tmpdir}",
                 "-p",
-                "no:homeassistant",
+                "no:homeassistant",  # Disabled to speed up tests
             ]
         )
         output_files = sorted(list(pathlib.Path(tmpdir).glob("*.*")))
