@@ -351,6 +351,8 @@ When submitting a PR:
 
 - Only commit your model configuration (e.g. `models/<model>.yaml`) and
   evaluation outputs (`reports/<dataset>/<version>/`).
+- CI verifies that every model with evaluation outputs has a matching
+  configuration file under `models/`.
 - **Do not** commit changes to `reports/README.md` in your PR. CI enforces this
   check to prevent merge conflicts across concurrent submissions.
 - When your PR is opened, GitHub Actions will validate the evaluation reports
