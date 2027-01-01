@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import pathlib
 import subprocess
 from unittest.mock import MagicMock, patch
@@ -67,6 +68,12 @@ def test_collect_build_tasks_single_and_passthrough(tmp_path: pathlib.Path) -> N
     assert task.command[1:] == [
         "-m",
         "pytest",
+        "-p",
+        "no:respx",
+        "-o",
+        "asyncio_mode=auto",
+        "-o",
+        "asyncio_default_fixture_loop_scope=function",
         runner.COLLECT_TEST_PATH,
         "--models=llama3.1,gpt-5.4-mini",
         "--dataset=datasets/assist",
@@ -141,10 +148,11 @@ def test_eval_build_tasks_dispatches_per_dataset_card() -> None:
     with patch.object(runner, "get_ha_version", return_value="2026.12.4"):
         tasks = eval_cmd.build_tasks(args)
     by_name = {t.name: t for t in tasks}
-    assert by_name["assist"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["assist-mini"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["questions"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["automations"].command[3] == "datasets/automations"
+    expected_eval = runner.resolve_eval_path(DEFAULT_EVAL_PATH)
+    assert by_name["assist"].command[-2] == expected_eval
+    assert by_name["assist-mini"].command[-2] == expected_eval
+    assert by_name["questions"].command[-2] == expected_eval
+    assert by_name["automations"].command[-2] == "datasets/automations"
 
 
 def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> None:
@@ -165,7 +173,7 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
     args = cli.get_arguments(["eval", f"--model-output-dir={tmp_path}"])
     tasks = eval_cmd.build_tasks(args)
     assert len(tasks) == 1
-    assert tasks[0].command[3] == "datasets/automations"
+    assert tasks[0].command[-2] == "datasets/automations"
 
 
 def test_eval_missing_dirs_behavior(tmp_path: pathlib.Path) -> None:
@@ -261,3 +269,50 @@ def test_run_tasks_terminates_children_on_keyboard_interrupt() -> None:
             runner.run_tasks([task], parallel=1)
 
     mock_proc.terminate.assert_called_once()
+
+
+def test_main_runs_outside_repo_root(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLI main() and package paths work from a CWD without requirements_dev.txt."""
+    with contextlib.chdir(tmp_path):
+        eval_path = runner.resolve_eval_path(DEFAULT_EVAL_PATH)
+        assert cli.main(["eval", f"--model-output-dir={tmp_path}", "--dry-run"]) == 0
+    for path_str in (runner.COLLECT_TEST_PATH, eval_path):
+        path = pathlib.Path(path_str)
+        assert path.is_absolute() and path.is_dir()
+    assert eval_path in capsys.readouterr().out
+
+
+def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> None:
+    """build_pytest_command collects eval tests under an external pytest.ini."""
+    external_ini = tmp_path / "pytest.ini"
+    external_ini.write_text("[pytest]\n")
+    cmd = runner.build_pytest_command(
+        [
+            "-c",
+            str(external_ini),
+            runner.resolve_eval_path(DEFAULT_EVAL_PATH),
+            f"--model_output_dir={tmp_path}",
+            "--collect-only",
+            "-q",
+        ]
+    )
+    result = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_resolve_eval_path_relative_and_existing(tmp_path: pathlib.Path) -> None:
+    """resolve_eval_path prefers dataset-relative paths and preserves fallbacks."""
+    dataset_dir = tmp_path / "my_dataset"
+    dataset_tests = dataset_dir / "tests"
+    dataset_tests.mkdir(parents=True)
+    (tmp_path / "tests").mkdir()
+
+    with contextlib.chdir(tmp_path):
+        assert (
+            runner.resolve_eval_path("tests", dataset_dir) == dataset_tests.as_posix()
+        )
+        assert runner.resolve_eval_path(".", dataset_dir) == dataset_dir.as_posix()
+        assert runner.resolve_eval_path(str(tmp_path), dataset_dir) == str(tmp_path)
+        assert runner.resolve_eval_path("other", dataset_dir) == "other"

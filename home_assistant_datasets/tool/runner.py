@@ -27,9 +27,10 @@ from home_assistant_datasets.tool.leaderboard.config import DATASETS
 
 _LOGGER = logging.getLogger(__name__)
 
+_TOOL_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_DATASETS_DIR = pathlib.Path("datasets")
 DEFAULT_REPORTS_DIR = pathlib.Path("reports")
-COLLECT_TEST_PATH = "home_assistant_datasets/tool/collect"
+COLLECT_TEST_PATH = (_TOOL_DIR / "collect").as_posix()
 ALL_DATASETS = "all"
 FAILURE_LOG_TAIL_LINES = 20
 
@@ -75,6 +76,18 @@ def default_output_dir(dataset_card: DatasetCard) -> pathlib.Path:
     return DEFAULT_REPORTS_DIR / dataset_card.name / get_ha_version()
 
 
+def resolve_eval_path(eval_path: str, dataset_path: pathlib.Path | None = None) -> str:
+    """Resolve an eval path relative to the package or dataset directory."""
+    candidate = pathlib.Path(eval_path)
+    if candidate.as_posix() == DEFAULT_EVAL_PATH:
+        return (_TOOL_DIR / "eval").as_posix()
+    if not candidate.is_absolute() and dataset_path is not None:
+        dataset_relative = dataset_path / candidate
+        if dataset_relative.exists():
+            return dataset_relative.as_posix()
+    return eval_path
+
+
 def infer_eval_path(output_dir: pathlib.Path) -> str:
     """Infer the pytest eval path from _scrape_context.yaml in output_dir, if present."""
     for context_file in sorted(output_dir.glob(f"*/{SCRAPE_CONTEXT_FILE}")):
@@ -91,10 +104,12 @@ def infer_eval_path(output_dir: pathlib.Path) -> str:
                 continue
             dataset_path = pathlib.Path(dataset_path_str)
             if dataset_path.is_dir():
-                return read_dataset_card(dataset_path).eval_path
+                return resolve_eval_path(
+                    read_dataset_card(dataset_path).eval_path, dataset_path
+                )
         except Exception as err:
             _LOGGER.warning("Could not infer eval path from %s: %s", context_file, err)
-    return DEFAULT_EVAL_PATH
+    return resolve_eval_path(DEFAULT_EVAL_PATH)
 
 
 def normalize_pytest_args(pytest_args: list[str] | None) -> list[str]:
@@ -146,7 +161,20 @@ def resolve_concurrency(parallel: int | None, num_tasks: int) -> int:
 
 def build_pytest_command(pytest_args: Iterable[str]) -> list[str]:
     """Build a pytest command using the active Python interpreter."""
-    return [sys.executable, "-m", "pytest", *pytest_args]
+    # Match pytest.ini defaults so collect/eval work in external repos and wheel
+    # installs (respx fails to import httpcore under httpx2; no-op if absent).
+    return [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-p",
+        "no:respx",
+        "-o",
+        "asyncio_mode=auto",
+        "-o",
+        "asyncio_default_fixture_loop_scope=function",
+        *pytest_args,
+    ]
 
 
 def _terminate_proc(proc: subprocess.Popen[bytes]) -> None:
