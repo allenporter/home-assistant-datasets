@@ -32,6 +32,8 @@ This skill teaches you how to interact with the `home-assistant-datasets` codeba
 - **Prefer `.venv/bin/<cmd>` or `uv run --no-project <cmd>`** (matching `script/test` and `script/lint`) instead of bare `python3` or bare `uv run` (which can rewrite `uv.lock`).
 - **Bootstrap first if needed**: If `.venv/` or `custom_components/` is missing in a fresh clone or worktree, run `./script/bootstrap` first.
 - **Worktree and out-of-tree `pytest` runs**: Run `.venv/bin/pytest -c pytest.ini <path>` from a bootstrapped repo root (not after `cd` into a bare worktree) so `custom_components/` symlinks resolve and `-c pytest.ini` applies `-p no:respx` (avoiding `ModuleNotFoundError: httpcore`). Prepend `.venv/bin` to `PATH` when running `tests/tool/`.
+- **Format before running `./script/lint`**: Run `.venv/bin/ruff format <touched_files>` (and `.venv/bin/ruff check <touched_files>`) before `./script/lint` to avoid failing the `ruff-format` pre-commit hook and repeating a full lint pass.
+- **Strict `ty` note for PyYAML**: Explicitly `import yaml.representer` (or `import yaml.dumper`) rather than accessing `yaml.representer` via top-level `import yaml`, which triggers `ty` `possibly-missing-submodule`.
 
 ### PR Review Fast Path
 
