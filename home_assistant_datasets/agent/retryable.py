@@ -54,11 +54,10 @@ class RetryableAgent(ConversationAgent):
             except (
                 HomeAssistantError,
                 ServiceValidationError,
-                TypeError,
                 json.JSONDecodeError,
             ) as err:
                 response = str(err)
-            except (TimeoutError, asyncio.CancelledError):
+            except TimeoutError:
                 _LOGGER.debug("Timeout error (tries=%s)", self._tries)
                 response = f"Timeout (after {self._tries} tries)"
                 retryable = True

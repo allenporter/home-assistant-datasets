@@ -1,8 +1,15 @@
 """Tests for the trace_events module."""
 
+import dataclasses
+from unittest.mock import patch
+
 from syrupy import SnapshotAssertion
 
-from home_assistant_datasets.agent.trace_events import TokenStats, TokenStatsBank
+from home_assistant_datasets.agent.trace_events import (
+    TokenStats,
+    TokenStatsBank,
+    token_stats_from_context,
+)
 
 
 def test_token_stats_bank(snapshot: SnapshotAssertion) -> None:
@@ -26,3 +33,46 @@ def test_token_stats_bank(snapshot: SnapshotAssertion) -> None:
         )
     )
     assert bank.summary_data() == snapshot
+
+
+def test_token_stats_bank_empty() -> None:
+    """Empty TokenStatsBank returns zeroed stats without dividing by zero."""
+    bank = TokenStatsBank()
+    zero = TokenStats(
+        input_tokens=0,
+        cached_input_tokens=0,
+        output_tokens=0,
+        duration_ms=0,
+        n_count=0,
+    )
+    assert bank.avg() == zero
+    zero_dict = dataclasses.asdict(zero)
+    assert bank.summary_data() == {
+        "token_avg": zero_dict,
+        "token_sum": zero_dict,
+        "token_input_cache_ratio": 0.0,
+    }
+
+
+def test_token_stats_bank_zero_input_tokens() -> None:
+    """TokenStatsBank returns 0.0 cache ratio when total input tokens is zero."""
+    bank = TokenStatsBank()
+    bank.append(
+        TokenStats(
+            input_tokens=0,
+            cached_input_tokens=0,
+            output_tokens=10,
+            duration_ms=50.0,
+        )
+    )
+    assert bank.summary_data()["token_input_cache_ratio"] == 0.0
+
+
+def test_token_stats_from_context_missing_trace() -> None:
+    """Missing conversation_trace defaults cleanly to an empty list."""
+    with patch(
+        "home_assistant_datasets.agent.trace_events.find_token_stats",
+        return_value=None,
+    ) as mock_find:
+        assert token_stats_from_context({}) is None
+    mock_find.assert_called_once_with([], duration_ms=0)
