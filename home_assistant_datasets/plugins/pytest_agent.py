@@ -6,15 +6,15 @@ or `MODELS_DIR`).
 
 If a `dataset_card` fixture is available (for example via `pytest_scrape`),
 dataset-specific model overrides and `system_prompt` are merged automatically.
-When the merged model config requests `llm.LLM_API_HOME_ASSISTANT`,
-`conversation_context` provisions a per-test admin user `Context` and binds it
-onto the `agent` fixture.
+When the merged model config requests an LLM API with `requires_admin=True`
+(such as `llm.LLM_API_HOME_ASSISTANT`), `conversation_context` provisions a
+per-test admin user `Context` and binds it onto the `agent` fixture.
 """
 
 import logging
 import pathlib
 import socket
-from collections.abc import Collection, Generator, Mapping
+from collections.abc import Generator
 from typing import Any
 
 import pytest
@@ -195,32 +195,37 @@ def rate_limited_agent_fixture(
     return create_default_agent(conversation_agent_id, model_config.rpm)
 
 
-def _uses_home_assistant_llm_api(value: Any) -> bool:
-    """Return True if an llm_hass_api value includes LLM_API_HOME_ASSISTANT."""
-    if isinstance(value, str):
-        return value == llm.LLM_API_HOME_ASSISTANT
-    if isinstance(value, Collection) and not isinstance(
-        value, (bytes, bytearray, Mapping)
-    ):
-        return llm.LLM_API_HOME_ASSISTANT in value
-    return False
-
-
-def _requires_admin_context(model_config: ModelConfig) -> bool:
-    """Return True when the merged model config requests the admin LLM API."""
+def _configured_llm_api_ids(model_config: ModelConfig) -> set[str]:
+    """Return configured llm_hass_api ids for the conversation agent."""
     if model_config.domain == "homeassistant":
-        return False
+        return set()
     # Match ModelConfig.merge_overrides precedence.
     if model_config.subentries_data:
-        return any(
-            _uses_home_assistant_llm_api(
-                (subentry.get("data") or {}).get(CONF_LLM_HASS_API)
-            )
+        raw_values = [
+            (subentry.get("data") or {}).get(CONF_LLM_HASS_API)
             for subentry in model_config.subentries_data
             if subentry.get("subentry_type") == "conversation"
-        )
-    options = model_config.config_entry_options or {}
-    return _uses_home_assistant_llm_api(options.get(CONF_LLM_HASS_API))
+        ]
+    else:
+        raw_values = [(model_config.config_entry_options or {}).get(CONF_LLM_HASS_API)]
+
+    api_ids: set[str] = set()
+    for value in raw_values:
+        if isinstance(value, str) and value:
+            api_ids.add(value)
+        elif isinstance(value, list):
+            api_ids.update(item for item in value if isinstance(item, str) and item)
+    return api_ids
+
+
+def _requires_admin_context(hass: HomeAssistant, model_config: ModelConfig) -> bool:
+    """Return True when any configured LLM API requires an admin user."""
+    api_ids = _configured_llm_api_ids(model_config)
+    if not api_ids:
+        return False
+    return any(
+        api.requires_admin for api in llm.async_get_apis(hass) if api.id in api_ids
+    )
 
 
 class _ContextAgent(ConversationAgent):
@@ -261,11 +266,12 @@ async def configure_prerequisites_fixture(hass: HomeAssistant) -> None:
 @pytest.fixture(name="conversation_context")
 async def conversation_context_fixture(
     configure_prerequisites: Any,
+    conversation_agent_config_entry: ConfigEntry | None,
     hass: HomeAssistant,
     merged_model_config: ModelConfig,
 ) -> Context | None:
-    """Return an admin user Context when the model requests LLM_API_HOME_ASSISTANT."""
-    if not _requires_admin_context(merged_model_config):
+    """Return an admin user Context when any configured LLM API requires admin."""
+    if not _requires_admin_context(hass, merged_model_config):
         return None
     admin_user = await hass.auth.async_create_user(
         "home-assistant-datasets",

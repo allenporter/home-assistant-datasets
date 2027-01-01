@@ -5,10 +5,16 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import llm
+from homeassistant.setup import async_setup_component
 from syrupy import SnapshotAssertion
 
 from home_assistant_datasets.models import ModelConfig, read_model
-from home_assistant_datasets.plugins.pytest_agent import _requires_admin_context
+from home_assistant_datasets.plugins.pytest_agent import (
+    _configured_llm_api_ids,
+    _requires_admin_context,
+)
 
 # Loading these has the effect of caching them so the calls work inside of
 # pytesster. This is a bit of a hack, but leaving since its less code than
@@ -110,47 +116,17 @@ def mock_gemini_client_fixture():
 
 
 @pytest.mark.parametrize(
-    ("llm_hass_api", "expected"),
-    [
-        ("homeassistant", True),
-        (["homeassistant"], True),
-        (["assist", "homeassistant"], True),
-        ("assist", False),
-        (["assist"], False),
-        ("", False),
-        (None, False),
-        ([], False),
-        ("my-homeassistant-api", False),
-        (b"homeassistant", False),
-        (bytearray(b"homeassistant"), False),
-        ({"homeassistant": True}, False),
-    ],
-)
-def test_requires_admin_context_options(llm_hass_api: Any, expected: bool) -> None:
-    """Verify _requires_admin_context matches exact LLM_API_HOME_ASSISTANT values."""
-    config = ModelConfig(
-        model_id="test-model",
-        domain="conv",
-        description="Test model",
-        config_entry_options={"llm_hass_api": llm_hass_api},
-    )
-    assert _requires_admin_context(config) is expected
-
-
-@pytest.mark.parametrize(
     ("domain", "options", "subentries_data", "expected"),
     [
+        ("conv", {"llm_hass_api": "homeassistant"}, None, {"homeassistant"}),
         (
             "conv",
+            {"llm_hass_api": ["assist", "homeassistant"]},
             None,
-            [
-                {
-                    "subentry_type": "conversation",
-                    "data": {"llm_hass_api": ["homeassistant"]},
-                }
-            ],
-            True,
+            {"assist", "homeassistant"},
         ),
+        ("conv", {"llm_hass_api": ""}, None, set()),
+        ("conv", {"llm_hass_api": None}, None, set()),
         (
             "conv",
             {"llm_hass_api": "homeassistant"},
@@ -161,19 +137,19 @@ def test_requires_admin_context_options(llm_hass_api: Any, expected: bool) -> No
                     "data": {"llm_hass_api": ["homeassistant"]},
                 },
             ],
-            False,
+            {"assist"},
         ),
-        ("conv", {"llm_hass_api": ["homeassistant"]}, [], True),
-        ("homeassistant", {"llm_hass_api": ["homeassistant"]}, None, False),
+        ("conv", {"llm_hass_api": ["homeassistant"]}, [], {"homeassistant"}),
+        ("homeassistant", {"llm_hass_api": ["homeassistant"]}, None, set()),
     ],
 )
-def test_requires_admin_context_precedence(
+def test_configured_llm_api_ids(
     domain: str,
     options: dict[str, Any] | None,
     subentries_data: list[dict[str, Any]] | None,
-    expected: bool,
+    expected: set[str],
 ) -> None:
-    """Verify subentries_data and built-in homeassistant domain precedence."""
+    """Verify configured LLM API id extraction and merge_overrides precedence."""
     config = ModelConfig(
         model_id="test-model",
         domain=domain,
@@ -181,7 +157,40 @@ def test_requires_admin_context_precedence(
         config_entry_options=options,
         subentries_data=subentries_data,
     )
-    assert _requires_admin_context(config) is expected
+    assert _configured_llm_api_ids(config) == expected
+
+
+async def test_requires_admin_context_uses_registered_api_flag(
+    hass: HomeAssistant,
+) -> None:
+    """Verify admin detection inspects api.requires_admin on registered LLM APIs."""
+    assert await async_setup_component(hass, "llm", {})
+
+    class CustomAdminAPI(llm.API):
+        async def async_get_api_instance(
+            self, llm_context: llm.LLMContext
+        ) -> llm.APIInstance:
+            raise NotImplementedError
+
+    llm.async_register_api(
+        hass,
+        CustomAdminAPI(
+            hass=hass, id="custom_admin", name="Custom Admin", requires_admin=True
+        ),
+    )
+
+    def _model(api: Any) -> ModelConfig:
+        return ModelConfig(
+            model_id="m",
+            domain="conv",
+            description="d",
+            config_entry_options={"llm_hass_api": api},
+        )
+
+    assert _requires_admin_context(hass, _model("homeassistant")) is True
+    assert _requires_admin_context(hass, _model(["assist", "custom_admin"])) is True
+    assert _requires_admin_context(hass, _model("assist")) is False
+    assert _requires_admin_context(hass, _model("unregistered_api")) is False
 
 
 def _write_model_yaml(

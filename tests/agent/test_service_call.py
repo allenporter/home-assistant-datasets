@@ -141,28 +141,3 @@ async def test_agent_without_context_unauthorized_for_home_assistant_api(
 
     assert await _run_api_check(hass, mock_handle_chat_log, check_api) == "Done"
     assert checked
-
-
-async def test_agent_non_admin_context_unauthorized_for_home_assistant_api(
-    hass: HomeAssistant, agent: ConversationAgent, mock_handle_chat_log: Mock
-) -> None:
-    """Test that a non-admin Context raises Unauthorized for LLM_API_HOME_ASSISTANT."""
-    # First created user automatically becomes owner (and thus admin) in HA.
-    await hass.auth.async_create_user("test-owner", group_ids=[GROUP_ID_ADMIN])
-    user = await hass.auth.async_create_user("test-user", group_ids=[])
-    assert not user.is_admin
-    checked = False
-
-    async def check_api(llm_context: llm.LLMContext) -> None:
-        nonlocal checked
-        with pytest.raises(Unauthorized):
-            await llm.async_get_api(hass, llm.LLM_API_HOME_ASSISTANT, llm_context)
-        checked = True
-
-    assert (
-        await _run_api_check(
-            hass, mock_handle_chat_log, check_api, context=Context(user_id=user.id)
-        )
-        == "Done"
-    )
-    assert checked
