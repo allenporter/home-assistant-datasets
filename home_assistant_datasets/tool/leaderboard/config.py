@@ -25,12 +25,6 @@ SCORED_DATASETS = [
     AVERAGE_SCORE,
     *DATASETS,
 ]
-IGNORE_REPORTS = {
-    "reports/assist/2024.6.0dev-baseline-2024-05-27",
-    "reports/assist/2024.6.0dev-v1-2024-05-27",
-    "reports/assist/2024.6.0dev-v2-2024-05-29",
-    "reports/assist/2024.6.0dev-v3-2024-05-31",
-}
 REPORT_FILE = "reports.yaml"
 CSV_FILE = "report.csv"
 
@@ -56,17 +50,10 @@ def eval_reports(
     """Generate the list of eval reports."""
     for dataset in datasets:
         dataset_dir = report_dir / dataset
-        for filename in dataset_dir.iterdir():
+        for filename in sorted(dataset_dir.iterdir()):
             if not filename.is_dir():
                 continue
-            if str(filename) in IGNORE_REPORTS:
-                _LOGGER.debug("Ignoring report directory %s", filename)
-                continue
 
-            filename_parts = str(filename).split("/")
-            assert filename_parts[0] == REPORT_DIR
-            assert len(filename_parts) >= 3, filename_parts
-            assert dataset == filename_parts[1], filename_parts
-            dataset_label = filename_parts[2]
+            dataset_label = filename.name
 
             yield EvalReport(filename, dataset, dataset_label)

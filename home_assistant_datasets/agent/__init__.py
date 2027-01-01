@@ -7,12 +7,11 @@ and retries.
 This module is primarily used during data collection / scraping.
 """
 
-from . import ai_task, rate_limit, retryable, service_call, timing
+from . import rate_limit, retryable, service_call, timing, trace_events
 from .agent import ConversationAgent
 
 __all__ = [
-    "ConversatioAgent",
-    "AITask",
+    "ConversationAgent",
     "create_default_agent",
     "trace_events",
     "service_call",
@@ -30,19 +29,6 @@ def create_default_agent(
     Note that this should be long lived in order for rate limiting to be effective.
     """
     agent = service_call.create_agent(conversation_agent_id)
-    agent = timing.timed_agent(agent)
-    if rpm:
-        agent = rate_limit.wrap_rate_limit(agent, rpm)
-    agent = retryable.wrap_retryable(agent)
-    return agent
-
-
-def create_ai_task_agent(entity_id: str, rpm: int | None = None) -> ConversationAgent:
-    """Create the conversation agent client id.
-
-    Note that this should be long lived in order for rate limiting to be effective.
-    """
-    agent = ai_task.create_ai_task_agent(entity_id)
     agent = timing.timed_agent(agent)
     if rpm:
         agent = rate_limit.wrap_rate_limit(agent, rpm)

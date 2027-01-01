@@ -11,10 +11,9 @@ options:
 ```
 """
 
-from . import build, task_report
+from . import build
 
 SUBCMDS = {
     "build": build,
-    "task_report": task_report,
 }
 __all__ = list(SUBCMDS)

@@ -133,6 +133,8 @@ async def mock_synthetic_home(
             else (inv_obj.devices or [])
         )
         for device in devices:
+            if device.id is None:
+                continue
             device_reg.async_get_or_create(
                 config_entry_id=config_entry.entry_id,
                 identifiers={("synthetic_home", device.id)},

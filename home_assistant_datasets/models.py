@@ -10,15 +10,14 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 from home_assistant_datasets.yaml_loaders import yaml_decode
 
 __all__ = [
+    "Cost",
     "ModelConfig",
     "Models",
-    "EntryConfig",
     "read_models",
     "read_model",
 ]
 
 
-MODEL_CONFIG_FILE = pathlib.Path("models.yaml")
 MODEL_CONFIG_DIR = pathlib.Path("models/")
 
 ARCHIVE_LABEL = "archive"
@@ -35,24 +34,7 @@ class Cost(DataClassYAMLMixin):
     """Cost for 1M output tokens."""
 
     notes: str | None = None
-    """Additional models about model pricing."""
-
-
-@dataclass
-class EntryConfig:
-    """The configuration entry for the model under evaluation."""
-
-    domain: str
-    """The domain of the entry."""
-
-    config_entry_data: dict[str, Any] | None = None
-    """The configuration entry data."""
-
-    config_entry_options: dict[str, Any] | None = None
-    """The configuration entry options."""
-
-    version: int | None = None
-    """The version number of the config entry."""
+    """Additional notes about model pricing."""
 
 
 @dataclass
@@ -71,7 +53,7 @@ class ModelConfig:
     urls: list[str] | None = None
     """A list of relevant urls for the model and its serving infrastructure."""
 
-    config_entry_data: dict[str, Any] | None = None
+    config_entry_data: dict[str, Any] | None = field(default=None, repr=False)
     """The configuration entry data."""
 
     config_entry_options: dict[str, Any] | None = None
@@ -98,13 +80,10 @@ class ModelConfig:
 
 @dataclass
 class Models(DataClassYAMLMixin):
-    """The configuration for the full set of models in the config file."""
+    """The configuration for the full set of models in the config directory."""
 
     models: list[ModelConfig]
-    """The list of models under configuration"""
-
-    prerequisites: list[EntryConfig] = field(default_factory=list)
-    """The prerequisites for the models under evaluation."""
+    """The list of models under configuration."""
 
 
 @lru_cache
@@ -113,27 +92,20 @@ def read_models() -> Models:
 
     This will load any needed secrets or includes.
     """
-    if MODEL_CONFIG_FILE.exists():
-        model_config_content = MODEL_CONFIG_FILE.open()
-        try:
-            models: Models = yaml_decode(model_config_content, Models)
-        except Exception as err:
-            raise ValueError(f"Error while loading {MODEL_CONFIG_FILE}: {err}")
-    else:
-        models = Models(models=[], prerequisites=[])
-
     if not MODEL_CONFIG_DIR.exists():
         raise ValueError(
             f"Could not find model configuration directory: {str(MODEL_CONFIG_DIR)}"
         )
 
-    for model_file in sorted(list(MODEL_CONFIG_DIR.glob("**/*.yaml"))):
-        if ARCHIVE_LABEL in str(model_file):
+    models = Models(models=[])
+    for model_file in sorted(MODEL_CONFIG_DIR.glob("**/*.yaml")):
+        if ARCHIVE_LABEL in model_file.parts:
             continue
         try:
-            model_config = yaml_decode(model_file.open(), ModelConfig)
+            with model_file.open() as fd:
+                model_config = yaml_decode(fd, ModelConfig)
         except Exception as err:
-            raise ValueError(f"Error while loading {model_file}: {err}")
+            raise ValueError(f"Error while loading {model_file}: {err}") from err
         models.models.append(model_config)
 
     return models
@@ -146,11 +118,7 @@ def read_model(model_id: str) -> ModelConfig:
         if model.model_id == model_id:
             return model
 
+    available = [m.model_id for m in models.models]
     raise ValueError(
-        f"Model config file '{MODEL_CONFIG_FILE}' did not contain model_id: {model_id} ({models})"
+        f"Model config directory '{MODEL_CONFIG_DIR}' did not contain model_id: {model_id} (available: {available})"
     )
-
-
-def read_prerequisites() -> list[EntryConfig]:
-    """Read the prerequisites for the models under evaluation."""
-    return read_models().prerequisites

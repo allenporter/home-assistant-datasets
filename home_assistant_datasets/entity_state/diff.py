@@ -1,7 +1,8 @@
 """Module for computing diffs in entity state diffs during an evaluation."""
 
+import dataclasses
 import enum
-from typing import Any, cast
+from typing import Any
 
 from home_assistant_datasets.entity_state import EntityState, EntityStateFixture
 
@@ -28,9 +29,7 @@ def compare_state(v: Any, other_v: Any) -> bool:
         return False
 
     if isinstance(v, enum.StrEnum) or isinstance(other_v, enum.StrEnum):
-        v = str(v)
-        other_v = str(other_v)
-        return cast(bool, v == other_v)
+        return str(v) == str(other_v)
 
     if v == other_v:
         return True
@@ -71,31 +70,40 @@ def get_unexpected_states(
     expect_changes: dict[str, EntityState],
     ignore_changes: dict[str, list[str]],
 ) -> dict[str, Any]:
-    # Update states to what is expected
+    # Copy states before applying expected changes so caller-owned inputs are not mutated
+    expected_states = {
+        entity_id: dataclasses.replace(
+            entity_state,
+            attributes=dict(entity_state.attributes)
+            if entity_state.attributes is not None
+            else None,
+        )
+        for entity_id, entity_state in states.items()
+    }
     for entity_id, entity_state in (expect_changes or {}).items():
-        if entity_id not in states:
+        if entity_id not in expected_states:
             raise ValueError(f"Entity defined in eval task does not exist: {entity_id}")
+        current = expected_states[entity_id]
         if entity_state.state is not None:
-            states[entity_id].state = entity_state.state
+            current.state = entity_state.state
         if entity_state.attributes is not None:
-            if states[entity_id].attributes is None:
-                states[entity_id].attributes = {}
-            states[entity_id].attributes = {
-                **states[entity_id].attributes,  # type: ignore[dict-item]
+            current.attributes = {
+                **(current.attributes or {}),
                 **entity_state.attributes,
             }
 
     for entity_id in updated_states:
-        if entity_id not in states:
+        if entity_id not in expected_states:
             raise ValueError(f"Unexpected new entity found: {entity_id}")
 
     diffs = {}
-    for entity_id in states:
+    for entity_id, old in expected_states.items():
+        if entity_id not in updated_states:
+            raise ValueError(f"Entity missing from updated states: {entity_id}")
         ignored_attributes = (
             set(ignore_changes.get(entity_id, [])) if ignore_changes else set({})
         )
         ignored_attributes |= DERIVED_STATE_ATTRIBUTES
-        old = states[entity_id]
         new = updated_states[entity_id]
         if diff := compute_entity_diff(old, new, ignored_attributes):
             diffs[entity_id] = diff

@@ -28,18 +28,6 @@ You can also run `source ./script/setup` to bootstrap and activate `.venv` in
 one step, and `./script/update` later to pull newer versions of this repository
 and its custom component dependencies.
 
-### Additional evaluation dependencies (optional)
-
-Core evaluation dependencies (including `pytest-homeassistant`, `openai`,
-`google-genai`, `anthropic`, and `ollama`) are already installed from
-`requirements_dev.txt`. If an integration or workflow requires extra packages
-listed in `requirements_eval.txt` (such as `mcp`, `aiohttp_sse`, or
-`pytest-random-order`), install them with:
-
-```bash
-uv pip install -r requirements_eval.txt --prerelease=allow
-```
-
 ### Local Home Assistant (optional)
 
 By default, `requirements_dev.txt` installs Home Assistant via
@@ -90,8 +78,8 @@ task agents via `subentries_data`.
 
 > **Important:** Each subentry must set `title: Mock Title`. The pytest agent
 > plugin (`home_assistant_datasets/plugins/pytest_agent.py`) invokes
-> `conversation.mock_title` (and `ai_task.mock_title`), which Home Assistant
-> derives from the subentry title.
+> `conversation.mock_title`, which Home Assistant derives from the subentry
+> title.
 
 Example (`models/gpt-5.4-mini.yaml`):
 

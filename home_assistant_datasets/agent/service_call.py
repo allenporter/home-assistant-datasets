@@ -73,8 +73,8 @@ class ServiceCall(ConversationAgent):
             return_response=True,
         )
         assert service_response
-        response = service_response["response"]
-        return str(response["speech"]["plain"]["speech"])  # type: ignore[call-overload, index]
+        response: Any = service_response["response"]
+        return str(response["speech"]["plain"]["speech"])
 
     def trace_context(self) -> dict[str, Any]:
         """Record any relevant trace context captured during the requests."""

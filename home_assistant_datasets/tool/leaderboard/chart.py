@@ -4,8 +4,6 @@ import itertools
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-import numpy as np
-
 _COLORS = [
     "#4285f4",
     "#0f9d58",
@@ -43,8 +41,10 @@ def model_xy_chart(chart: DatasetChart, model_colors: dict[str, str]) -> str:
     color_str = ", ".join(
         model_colors.get(model_id, _COLORS[0]) for model_id in chart.models
     )
-    bar_diagonal_values = np.zeros((len(chart.models), len(chart.models)))
-    np.fill_diagonal(bar_diagonal_values, chart.scores)
+    bar_diagonal_values = [
+        [score if i == j else 0.0 for j in range(len(chart.models))]
+        for i, score in enumerate(chart.scores)
+    ]
     bar_str = "\n".join(
         [
             f"  bar [{', '.join([f'{cell:0.1f}' for cell in row])}]"

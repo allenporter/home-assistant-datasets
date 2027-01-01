@@ -8,7 +8,6 @@ __all__ = [
     "models",
     "agent",
     "entity_state",
-    "model_client",
     "scrape",
     "secrets",
     "plugins",
