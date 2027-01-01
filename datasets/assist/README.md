@@ -65,9 +65,6 @@ scraping, evaluation, and leaderboard submission instructions.
 For a quick run of this dataset once your environment and model are configured:
 
 ```bash
-DATASET_NAME=assist MODEL=llama3.1 ./script/eval_collect_assist.sh
-DATASET_NAME=assist ./script/eval_metrics_assist.sh
+home-assistant-datasets collect --models=llama3.1 --dataset=assist
+home-assistant-datasets eval --dataset=assist
 ```
-
-See [script/README.md](../../script/README.md) for details on human annotation
-workflows when tasks require manual review.

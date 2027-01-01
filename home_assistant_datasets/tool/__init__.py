@@ -1,12 +1,12 @@
 """Home Assistant Datasets command line tools.
 
 ```
-usage: home-assistant-datasets [-h] [--debug] {leaderboard,convert} ...
+usage: home-assistant-datasets [-h] [--debug] {collect,eval,leaderboard,convert} ...
 
 Home Assistant Datasets Utility
 
 positional arguments:
-  {leaderboard,convert}
+  {collect,eval,leaderboard,convert}
                         Action
 
 options:
@@ -16,6 +16,8 @@ options:
 """
 
 __all__ = [
+    "collect",
+    "eval",
     "leaderboard",
     "convert",
 ]
