@@ -10,10 +10,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from home_assistant_datasets.datasets.dataset_card import (
-    DEFAULT_COLLECT_PATH,
-    DEFAULT_EVAL_PATH,
-)
 from home_assistant_datasets.tool import __main__ as cli
 from home_assistant_datasets.tool import collect as collect_cmd
 from home_assistant_datasets.tool import eval as eval_cmd
@@ -152,10 +148,9 @@ def test_eval_build_tasks_dispatches_per_dataset_card() -> None:
     with patch.object(runner, "get_ha_version", return_value="2026.12.4"):
         tasks = eval_cmd.build_tasks(args)
     by_name = {t.name: t for t in tasks}
-    expected_eval = runner.resolve_eval_path(DEFAULT_EVAL_PATH)
-    assert by_name["assist"].command[-2] == expected_eval
-    assert by_name["assist-mini"].command[-2] == expected_eval
-    assert by_name["questions"].command[-2] == expected_eval
+    assert by_name["assist"].command[-2] == runner.EVAL_TEST_PATH
+    assert by_name["assist-mini"].command[-2] == runner.EVAL_TEST_PATH
+    assert by_name["questions"].command[-2] == runner.EVAL_TEST_PATH
     assert by_name["automations"].command[-2] == "datasets/automations"
     assert by_name["assist"].command[-4:-2] == ["-p", "no:homeassistant"]
     assert "no:homeassistant" not in by_name["automations"].command
@@ -188,7 +183,7 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
         cli.get_arguments(["eval", f"--model-output-dir={empty_dir}"])
     )
     assert len(default_tasks) == 1
-    assert default_tasks[0].command[-2] == runner.resolve_eval_path(DEFAULT_EVAL_PATH)
+    assert default_tasks[0].command[-2] == runner.EVAL_TEST_PATH
     assert default_tasks[0].command[-4:-2] == ["-p", "no:homeassistant"]
 
 
@@ -292,12 +287,11 @@ def test_main_runs_outside_repo_root(
 ) -> None:
     """CLI main() and package paths work from a CWD without requirements_dev.txt."""
     with contextlib.chdir(tmp_path):
-        eval_path = runner.resolve_eval_path(DEFAULT_EVAL_PATH)
         assert cli.main(["eval", f"--model-output-dir={tmp_path}", "--dry-run"]) == 0
-    for path_str in (runner.COLLECT_TEST_PATH, eval_path):
+    for path_str in (runner.COLLECT_TEST_PATH, runner.EVAL_TEST_PATH):
         path = pathlib.Path(path_str)
         assert path.is_absolute() and path.is_dir()
-    assert eval_path in capsys.readouterr().out
+    assert runner.EVAL_TEST_PATH in capsys.readouterr().out
 
 
 def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> None:
@@ -308,7 +302,7 @@ def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> N
         [
             "-c",
             str(external_ini),
-            runner.resolve_eval_path(DEFAULT_EVAL_PATH),
+            runner.EVAL_TEST_PATH,
             f"--model_output_dir={tmp_path}",
             "--collect-only",
             "-q",
@@ -318,59 +312,47 @@ def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> N
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_resolve_eval_path_relative_and_existing(tmp_path: pathlib.Path) -> None:
-    """resolve_eval_path prefers dataset-relative paths and preserves fallbacks."""
+def test_resolve_pytest_path(tmp_path: pathlib.Path) -> None:
+    """resolve_pytest_path falls back to default, prefers dataset-relative, and preserves other paths."""
     dataset_dir = tmp_path / "my_dataset"
     dataset_tests = dataset_dir / "tests"
     dataset_tests.mkdir(parents=True)
     (tmp_path / "tests").mkdir()
-
-    with contextlib.chdir(tmp_path):
-        assert (
-            runner.resolve_eval_path("tests", dataset_dir) == dataset_tests.as_posix()
-        )
-        assert runner.resolve_eval_path(".", dataset_dir) == dataset_dir.as_posix()
-        assert (
-            runner.resolve_eval_path(str(tmp_path), dataset_dir) == tmp_path.as_posix()
-        )
-        assert runner.resolve_eval_path("other", dataset_dir) == "other"
-
-
-def test_resolve_collect_path_default_relative_and_fallback(
-    tmp_path: pathlib.Path,
-) -> None:
-    """resolve_collect_path handles default, dataset-relative, repo-relative, and fallback paths."""
-    dataset_dir = tmp_path / "my_dataset"
-    dataset_collect = dataset_dir / "collect"
-    dataset_collect.mkdir(parents=True)
-    (tmp_path / "collect").mkdir()
     (tmp_path / "repo_collect").mkdir()
 
     with contextlib.chdir(tmp_path):
-        assert runner.resolve_collect_path(DEFAULT_COLLECT_PATH) == (
-            runner.COLLECT_TEST_PATH
-        )
-        assert runner.resolve_collect_path(DEFAULT_COLLECT_PATH, dataset_dir) == (
-            runner.COLLECT_TEST_PATH
-        )
         assert (
-            runner.resolve_collect_path(f"{DEFAULT_COLLECT_PATH}/", dataset_dir)
+            runner.resolve_pytest_path(None, runner.COLLECT_TEST_PATH)
             == runner.COLLECT_TEST_PATH
         )
         assert (
-            runner.resolve_collect_path("collect", dataset_dir)
-            == dataset_collect.as_posix()
-        )
-        assert runner.resolve_collect_path(".", dataset_dir) == dataset_dir.as_posix()
-        assert (
-            runner.resolve_collect_path("repo_collect", dataset_dir) == "repo_collect"
+            runner.resolve_pytest_path("", runner.COLLECT_TEST_PATH, dataset_dir)
+            == runner.COLLECT_TEST_PATH
         )
         assert (
-            runner.resolve_collect_path(str(tmp_path), dataset_dir)
+            runner.resolve_pytest_path("tests", runner.EVAL_TEST_PATH, dataset_dir)
+            == dataset_tests.as_posix()
+        )
+        assert (
+            runner.resolve_pytest_path(".", runner.COLLECT_TEST_PATH, dataset_dir)
+            == dataset_dir.as_posix()
+        )
+        assert (
+            runner.resolve_pytest_path(
+                "repo_collect", runner.COLLECT_TEST_PATH, dataset_dir
+            )
+            == "repo_collect"
+        )
+        assert (
+            runner.resolve_pytest_path(
+                str(tmp_path), runner.COLLECT_TEST_PATH, dataset_dir
+            )
             == tmp_path.as_posix()
         )
-        assert runner.resolve_collect_path("other", dataset_dir) == "other"
-        assert runner.resolve_collect_path("", dataset_dir) == ""
+        assert (
+            runner.resolve_pytest_path("other", runner.EVAL_TEST_PATH, dataset_dir)
+            == "other"
+        )
 
 
 @pytest.mark.parametrize(

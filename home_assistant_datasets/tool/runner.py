@@ -18,8 +18,6 @@ from importlib.metadata import PackageNotFoundError, version
 import yaml
 
 from home_assistant_datasets.datasets.dataset_card import (
-    DEFAULT_COLLECT_PATH,
-    DEFAULT_EVAL_PATH,
     DatasetCard,
     read_dataset_card,
 )
@@ -78,39 +76,20 @@ def default_output_dir(dataset_card: DatasetCard) -> pathlib.Path:
     return DEFAULT_REPORTS_DIR / dataset_card.name / get_ha_version()
 
 
-def _resolve_tool_path(
-    target_path: str,
-    default_path: str,
-    builtin_path: str,
+def resolve_pytest_path(
+    path: str | None,
+    default: str,
     dataset_path: pathlib.Path | None = None,
 ) -> str:
-    """Resolve a pytest target path via package default, dataset directory, or fallback."""
-    if not target_path:
-        return target_path
-    candidate = pathlib.Path(target_path)
-    if candidate.as_posix() == default_path:
-        return builtin_path
+    """Resolve a dataset card's pytest path, falling back to the built-in default."""
+    if not path:
+        return default
+    candidate = pathlib.Path(path)
     if not candidate.is_absolute() and dataset_path is not None:
         dataset_relative = dataset_path / candidate
         if dataset_relative.exists():
             return dataset_relative.as_posix()
     return candidate.as_posix()
-
-
-def resolve_collect_path(
-    collect_path: str, dataset_path: pathlib.Path | None = None
-) -> str:
-    """Resolve a collect path via package default, dataset directory, or fallback."""
-    return _resolve_tool_path(
-        collect_path, DEFAULT_COLLECT_PATH, COLLECT_TEST_PATH, dataset_path
-    )
-
-
-def resolve_eval_path(eval_path: str, dataset_path: pathlib.Path | None = None) -> str:
-    """Resolve an eval path via package default, dataset directory, or fallback."""
-    return _resolve_tool_path(
-        eval_path, DEFAULT_EVAL_PATH, EVAL_TEST_PATH, dataset_path
-    )
 
 
 def infer_eval_path(output_dir: pathlib.Path) -> str:
@@ -129,12 +108,14 @@ def infer_eval_path(output_dir: pathlib.Path) -> str:
                 continue
             dataset_path = pathlib.Path(dataset_path_str)
             if dataset_path.is_dir():
-                return resolve_eval_path(
-                    read_dataset_card(dataset_path).eval_path, dataset_path
+                return resolve_pytest_path(
+                    read_dataset_card(dataset_path).eval_path,
+                    EVAL_TEST_PATH,
+                    dataset_path,
                 )
         except Exception as err:
             _LOGGER.warning("Could not infer eval path from %s: %s", context_file, err)
-    return resolve_eval_path(DEFAULT_EVAL_PATH)
+    return EVAL_TEST_PATH
 
 
 def normalize_pytest_args(pytest_args: list[str] | None) -> list[str]:
