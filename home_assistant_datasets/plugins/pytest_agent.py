@@ -3,8 +3,8 @@
 Tests should provide a `model_id` fixture that references a model in the
 registry (`models/` YAML files).
 
-This also depends on the `pytest_dataset` plugin for loading any dataset
-specific agent configuration needed.
+If a `dataset_card` fixture is available (for example via `pytest_scrape`),
+dataset-specific model overrides and `system_prompt` are merged automatically.
 """
 
 import logging
