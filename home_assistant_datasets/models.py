@@ -1,6 +1,7 @@
 """Module related to reading model configuration files."""
 
 import dataclasses
+import os
 import pathlib
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -11,17 +12,33 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 from home_assistant_datasets.yaml_loaders import yaml_decode
 
 __all__ = [
+    "MODELS_DIR_ENV",
     "Cost",
     "ModelConfig",
     "Models",
+    "get_models_dir",
     "read_models",
     "read_model",
 ]
 
 
 MODEL_CONFIG_DIR = pathlib.Path("models/")
+MODELS_DIR_ENV = "MODELS_DIR"
 
 ARCHIVE_LABEL = "archive"
+
+
+def get_models_dir(models_dir: pathlib.Path | None = None) -> pathlib.Path:
+    """Resolve the model configuration directory.
+
+    Precedence: explicit `models_dir`, non-empty `MODELS_DIR` environment
+    variable, then default `MODEL_CONFIG_DIR` (`models/`).
+    """
+    if models_dir is not None:
+        return models_dir
+    if env_dir := os.environ.get(MODELS_DIR_ENV):
+        return pathlib.Path(env_dir)
+    return MODEL_CONFIG_DIR
 
 
 @dataclass
@@ -134,19 +151,13 @@ class Models(DataClassYAMLMixin):
 
 
 @lru_cache
-def read_models() -> Models:
-    """Read models configuration from config files.
-
-    This will load any needed secrets or includes.
-    """
-    if not MODEL_CONFIG_DIR.exists():
-        raise ValueError(
-            f"Could not find model configuration directory: {str(MODEL_CONFIG_DIR)}"
-        )
+def _read_models_from_dir(models_dir: pathlib.Path) -> Models:
+    if not models_dir.is_dir():
+        raise ValueError(f"Could not find model configuration directory: {models_dir}")
 
     models = Models(models=[])
-    for model_file in sorted(MODEL_CONFIG_DIR.glob("**/*.yaml")):
-        if ARCHIVE_LABEL in model_file.parts:
+    for model_file in sorted(models_dir.glob("**/*.yaml")):
+        if ARCHIVE_LABEL in model_file.relative_to(models_dir).parts:
             continue
         try:
             with model_file.open() as fd:
@@ -158,14 +169,38 @@ def read_models() -> Models:
     return models
 
 
-def read_model(model_id: str) -> ModelConfig:
+class _ReadModelsCallable:
+    """Read models configuration from config files.
+
+    This will load any needed secrets or includes.
+    """
+
+    def __call__(self, models_dir: pathlib.Path | None = None) -> Models:
+        return _read_models_from_dir(get_models_dir(models_dir))
+
+    def cache_clear(self) -> None:
+        """Clear cached model configurations for all directories."""
+        _read_models_from_dir.cache_clear()
+
+
+# Key the cache on the Path returned by get_models_dir() without .resolve()
+# so pre-cached relative paths survive CWD changes (e.g. pytester) while
+# changing MODELS_DIR never serves stale data.
+read_models = _ReadModelsCallable()
+
+
+def read_model(
+    model_id: str,
+    models_dir: pathlib.Path | None = None,
+) -> ModelConfig:
     """Read a specific model configuration from the config files."""
-    models = read_models()
+    target_dir = get_models_dir(models_dir)
+    models = _read_models_from_dir(target_dir)
     for model in models.models:
         if model.model_id == model_id:
             return model
 
     available = [m.model_id for m in models.models]
     raise ValueError(
-        f"Model config directory '{MODEL_CONFIG_DIR}' did not contain model_id: {model_id} (available: {available})"
+        f"Model config directory '{target_dir}' did not contain model_id: {model_id} (available: {available})"
     )

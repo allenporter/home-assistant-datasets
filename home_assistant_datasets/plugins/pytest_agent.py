@@ -1,13 +1,15 @@
 """Test fixtures for loading a conversation agent.
 
 Tests should provide a `model_id` fixture that references a model in the
-registry (`models/` YAML files).
+registry (`models/` YAML files, or the directory configured via `--models-dir`
+or `MODELS_DIR`).
 
 If a `dataset_card` fixture is available (for example via `pytest_scrape`),
 dataset-specific model overrides and `system_prompt` are merged automatically.
 """
 
 import logging
+import pathlib
 import socket
 from collections.abc import Generator
 from typing import Any
@@ -41,6 +43,20 @@ except ImportError:
 from pytest_homeassistant.common import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register pytest options for the conversation agent plugin."""
+    parser.addoption(
+        "--models-dir",
+        "--models_dir",
+        dest="models_dir",
+        default=None,
+        help=(
+            "Directory containing model configuration YAML files "
+            "(defaults to the MODELS_DIR environment variable or models/)."
+        ),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -87,10 +103,12 @@ def mock_allow_sockets(socket_enabled: Any) -> Generator[None, None, None]:
 
 
 @pytest.fixture(scope="module")
-def model_config(model_id: str) -> ModelConfig:
+def model_config(model_id: str, request: pytest.FixtureRequest) -> ModelConfig:
     """Fixture to read the model config yaml."""
+    models_dir_opt: str | None = request.config.getoption("models_dir")
+    models_dir = pathlib.Path(models_dir_opt) if models_dir_opt else None
     try:
-        return read_model(model_id)
+        return read_model(model_id, models_dir=models_dir)
     except Exception as err:
         pytest.exit(str(err))
 
