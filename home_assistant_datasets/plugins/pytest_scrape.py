@@ -1,24 +1,28 @@
-"""Pytest plugin for scraping model outputs."""
+"""Pytest plugin for loading dataset tasks and scraping model outputs."""
 
 import datetime
 import logging
 import pathlib
+import random
 from collections.abc import Generator
 from importlib.metadata import version
 from typing import Any
 from unittest.mock import patch
 
 import pytest
+import yaml
 from homeassistant.components.conversation import async_converse
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from home_assistant_datasets.datasets.assist_data_loader import read_dataset_records
 from home_assistant_datasets.datasets.assist_eval_task import (
     EvalTask,
+    generate_assist_eval_tasks,
 )
-from home_assistant_datasets.datasets.dataset_card import read_dataset_card
+from home_assistant_datasets.datasets.dataset_card import DatasetCard, read_dataset_card
 from home_assistant_datasets.entity_state import EntityStateFixture
 from home_assistant_datasets.entity_state.diff import EntityStateDiffFixture
 from home_assistant_datasets.scrape import (
@@ -33,13 +37,11 @@ _LOGGER = logging.getLogger(__name__)
 pytest_plugins = [
     "home_assistant_datasets.plugins.pytest_synthetic_home",
     "home_assistant_datasets.plugins.pytest_agent",
-    "home_assistant_datasets.plugins.pytest_dataset",
-    "home_assistant_datasets.plugins.pytest_data_loader",
 ]
 DEFAULT_OUTPUT_DIR = pathlib.Path("reports")
 
 
-def pytest_addoption(parser: Any) -> None:
+def pytest_addoption(parser: pytest.Parser) -> None:
     """Pytest arguments passed from the `collect` action to the test."""
     parser.addoption(
         "--models",
@@ -51,19 +53,37 @@ def pytest_addoption(parser: Any) -> None:
         required=False,
         help="The path where scraped outputs are written.",
     )
+    parser.addoption(
+        "--dataset",
+        required=False,
+        help="The path to the dataset to load for scraping.",
+    )
+    parser.addoption(
+        "--categories",
+        help="An optional comma separated list of categories to load from the dataset.",
+    )
+    parser.addoption(
+        "--count",
+        help="Override the default number of times to run each task in the dataset.",
+    )
+    parser.addoption(
+        "--sample",
+        type=int,
+        help="If set, will sample this many records from the dataset.",
+    )
 
 
-def pytest_configure(config: Any) -> None:
+def pytest_configure(config: pytest.Config) -> None:
     """Pytest configuration for this plugin."""
     # Ensure output formatting is as expected.
     configure_encoders()
 
 
-def _get_output_dir(config: Any) -> str:
+def _get_output_dir(config: pytest.Config) -> str:
     """Get the output directory for the model outputs."""
-    output_dir: str = config.getoption("model_output_dir")
+    output_dir: str | None = config.getoption("model_output_dir")
     if not output_dir:
-        dataset = config.getoption("dataset")
+        dataset: str | None = config.getoption("dataset")
         if not dataset:
             raise ValueError(
                 "Unable to determine output directory for model outputs. "
@@ -89,9 +109,43 @@ def _get_output_dir(config: Any) -> str:
     return output_dir
 
 
-def pytest_generate_tests(metafunc: Any) -> None:
-    """Generate test parameters for the evaluation from flags."""
-    # Parameterize tests by the models under development
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Generate test parameters for scraping from CLI flags."""
+    dataset: str | None = metafunc.config.getoption("dataset")
+    if not dataset:
+        raise ValueError("No dataset path specified")
+    metafunc.parametrize("dataset", [dataset], scope="module")
+
+    # Expand dataset records into individual evaluation tasks.
+    dataset_path = pathlib.Path(dataset)
+    dataset_card = read_dataset_card(dataset_path)
+
+    categories_str: str | None = metafunc.config.getoption("categories")
+    categories = set(categories_str.split(",") if categories_str else {})
+    if count_opt := metafunc.config.getoption("count"):
+        count: int | None = int(count_opt)
+    else:
+        count = dataset_card.count
+
+    tasks: list[EvalTask] = []
+    for record in read_dataset_records(dataset_card, categories):
+        assert record.record_source is not None
+        try:
+            eval_tasks = list(generate_assist_eval_tasks(record, count))
+        except (ValueError, AttributeError, LookupError) as err:
+            raise ValueError(
+                f"Task record file '{str(record.record_source.record_path)}' was invalid: {err}"
+            ) from err
+        tasks.extend(eval_tasks)
+
+    sample: int | None = metafunc.config.getoption("sample")
+    if sample is not None:
+        tasks = random.sample(tasks, sample)
+
+    metafunc.parametrize(
+        "eval_task", [pytest.param(task, id=task.task_id) for task in tasks]
+    )
+
     models = metafunc.config.getoption("models").split(",")
     metafunc.parametrize("model_id", models, scope="module")
 
@@ -110,6 +164,42 @@ def pytest_terminal_summary(terminalreporter: Any) -> None:
             "-",
             f"Scraped model output: {str(pathlib.Path(output_dir) / model_id)}",
         )
+
+
+@pytest.fixture(scope="module")
+def dataset_card(dataset: str) -> DatasetCard:
+    """Fixture to load the DatasetCard for the dataset under test."""
+    return read_dataset_card(pathlib.Path(dataset))
+
+
+@pytest.fixture(name="synthetic_home_yaml")
+def mock_synthetic_home_content(eval_task: EvalTask) -> str:
+    """Merge in synthetic home setup from the evaluation record contents."""
+    fixture_path = eval_task.record_source.record_path.parent / "_fixtures.yaml"
+
+    # Find the fixtures for this directory. States will be overridden below.
+    synthetic_home_config = fixture_path.read_text()
+    synthetic_home_yaml = yaml.safe_load(synthetic_home_config)
+
+    # Override any state data
+    entities = synthetic_home_yaml.get("entities", [])
+    entities_dict = {entity["id"]: entity for entity in entities}
+    for entity_id, entity_state in (eval_task.action.setup or {}).items():
+        if (found_entity := entities_dict.get(entity_id)) is None:
+            raise ValueError(
+                f"Entity `setup` entity id '{entity_id}' not found in fixture {fixture_path}"
+            )
+        if entity_state.state is not None:
+            found_entity["state"] = entity_state.state
+        if entity_state.attributes is not None:
+            found_entity["attributes"] = {
+                **(found_entity.get("attributes", {})),
+                **entity_state.attributes,
+            }
+        entities_dict[entity_id] = found_entity
+    synthetic_home_yaml["entities"] = list(entities_dict.values())
+    yaml_contents = yaml.dump(synthetic_home_yaml, explicit_start=True, sort_keys=False)
+    return yaml_contents  # type: ignore[no-any-return]
 
 
 @pytest.fixture(name="scrape_config", scope="module")
@@ -167,7 +257,7 @@ def context_device_id_fixture(
     device_registry: dr.DeviceRegistry,
     eval_task: EvalTask,
 ) -> str | None:
-    """Fixture to return the Homoe Assistant device id for the current context."""
+    """Fixture to return the Home Assistant device id for the current context."""
     if eval_task.action.context_device is None:
         return None
     device_entries = dr.async_entries_for_config_entry(

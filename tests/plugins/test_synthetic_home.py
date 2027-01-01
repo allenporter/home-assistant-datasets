@@ -94,3 +94,25 @@ def test_synthetic_home_fixture(pytester: pytest.Pytester) -> None:
     stdout = "\n".join(result.stdout.lines)
     stderr = "\n".join(result.stderr.lines)
     assert "1 passed" in stdout, f"STDOUT:\n{stdout}\nSTDERR:\n{stderr}"
+
+
+def test_synthetic_home_none_yaml(pytester: pytest.Pytester) -> None:
+    """Test that validate_entities handles synthetic_home_yaml=None cleanly."""
+    pytester.makepyfile(
+        """
+from homeassistant.config_entries import ConfigEntry
+
+
+def test_no_synthetic_home(synthetic_home_config_entry: ConfigEntry | None) -> None:
+    assert synthetic_home_config_entry is None
+"""
+    )
+    pytester.makeini(PYTEST_INI)
+
+    result = pytester.runpytest_subprocess(
+        "-p",
+        "home_assistant_datasets.plugins.pytest_synthetic_home",
+    )
+    stdout = "\n".join(result.stdout.lines)
+    stderr = "\n".join(result.stderr.lines)
+    assert "1 passed" in stdout, f"STDOUT:\n{stdout}\nSTDERR:\n{stderr}"

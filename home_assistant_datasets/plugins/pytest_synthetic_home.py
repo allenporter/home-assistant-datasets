@@ -23,11 +23,11 @@ if str(tc_dir) not in sys.path:
     sys.path.append(str(tc_dir))
 
 sh_dir = (
-    pathlib.Path(__file__).parents[3] / "deps" / "home-assistant-synthetic-home"
+    pathlib.Path(__file__).parents[2] / "deps" / "home-assistant-synthetic-home"
 ).resolve()
 if not sh_dir.exists():
     sh_dir = (
-        pathlib.Path(__file__).parents[3] / "home-assistant-synthetic-home"
+        pathlib.Path(__file__).parents[2] / "home-assistant-synthetic-home"
     ).resolve()
 sh_cc = str(sh_dir / "custom_components")
 if sh_dir.exists():
@@ -158,13 +158,15 @@ async def mock_synthetic_home(
 @pytest.fixture(autouse=True)
 def validate_entities(
     hass: HomeAssistant,
-    synthetic_home_config_entry: ConfigEntry,
-    synthetic_home_yaml: str,
+    synthetic_home_config_entry: ConfigEntry | None,
+    synthetic_home_yaml: str | None,
 ) -> None:
-    """Fixture to verify that all entities are property created by synthetic home to avoid misconfiguration."""
+    """Fixture to verify that all entities are properly created by synthetic home to avoid misconfiguration."""
+    if synthetic_home_yaml is None or synthetic_home_config_entry is None:
+        return
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 
-    inventory = yaml.load(synthetic_home_yaml, Loader=yaml.Loader)
+    inventory = yaml.safe_load(synthetic_home_yaml)
     assert inventory
     if not (entities := inventory.get("entities")):
         raise ValueError(
