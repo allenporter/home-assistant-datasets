@@ -67,6 +67,9 @@ def _build_eval_pytest_args(
 ) -> list[str]:
     """Build pytest args for an eval target, skipping pytest-homeassistant when unused."""
     pytest_args: list[str] = []
+    # The built-in tool/eval suite evaluates saved YAML outputs offline without
+    # Home Assistant; disabling pytest-homeassistant avoids its startup overhead.
+    # Custom eval_path targets (e.g. datasets/automations) may require hass.
     if eval_path in (DEFAULT_EVAL_PATH, resolve_eval_path(DEFAULT_EVAL_PATH)):
         pytest_args.extend(["-p", "no:homeassistant"])
     pytest_args.extend(
