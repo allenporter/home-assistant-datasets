@@ -102,7 +102,11 @@ class Action(DataClassYAMLMixin):
     """The current time to use during tests."""
 
     metadata: dict[str, Any] | None = None
-    """Custom task metadata, including any undeclared keys from the YAML action."""
+    """Custom task metadata for external collectors and evaluators.
+
+    Accepts an explicit ``metadata`` mapping and/or undeclared top-level YAML keys
+    on the action; explicit ``metadata`` entries take precedence on conflict.
+    """
 
     @classmethod
     def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
@@ -144,7 +148,11 @@ class Record(DataClassYAMLMixin):
     """
 
     metadata: dict[str, Any] | None = None
-    """Custom record metadata, including any undeclared keys from the YAML record."""
+    """Custom record metadata inherited by each generated ``EvalTask``.
+
+    Accepts an explicit ``metadata`` mapping and/or undeclared top-level YAML keys
+    on the record; explicit ``metadata`` entries take precedence on conflict.
+    """
 
     @classmethod
     def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:

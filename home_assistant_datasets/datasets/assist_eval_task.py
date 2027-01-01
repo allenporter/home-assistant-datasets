@@ -46,7 +46,9 @@ class EvalTask(DataClassYAMLMixin):
     metadata: dict[str, Any] | None = None
     """Custom metadata shallow-merged from the record and action.
 
-    Action metadata keys override record metadata keys on conflict.
+    Action metadata keys override record metadata keys on conflict. When
+    non-empty, the default collector copies this mapping into
+    ``ModelOutput.task["metadata"]`` for offline evaluators.
     """
 
     @property
