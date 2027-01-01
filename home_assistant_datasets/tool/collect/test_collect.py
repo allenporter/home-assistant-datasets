@@ -33,7 +33,7 @@ async def test_collect(
     entity_state_diff: EntityStateDiffFixture,
 ) -> None:
     """Collect model responses for an evaluation task."""
-    observe_state = dataset_card.state_observer
+    observe_state = dataset_card.observe_state
     if observe_state not in (OBSERVE_STATE_ENTITY, OBSERVE_STATE_NONE):
         raise ValueError(f"Unsupported observe_state: {observe_state}")
 

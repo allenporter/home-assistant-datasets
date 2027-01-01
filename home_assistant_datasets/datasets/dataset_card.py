@@ -63,21 +63,11 @@ class DatasetCard(DataClassYAMLMixin):
     system_prompt: str | None = field(default=None)
     """Optional system prompt override for models evaluated on this dataset."""
 
-    observe_state: str | None = field(default=None)
+    observe_state: str = field(default=OBSERVE_STATE_ENTITY)
     """State observer mode during collection ('entity_state' or 'none')."""
 
-    eval_path: str | None = field(default=None)
-    """Optional pytest path for evaluating scraped outputs; defaults to tool/eval."""
-
-    @property
-    def state_observer(self) -> str:
-        """Return the effective state observer mode for collection."""
-        return self.observe_state or OBSERVE_STATE_ENTITY
-
-    @property
-    def eval_test_path(self) -> str:
-        """Return the pytest path used to evaluate scraped outputs."""
-        return self.eval_path or DEFAULT_EVAL_PATH
+    eval_path: str = field(default=DEFAULT_EVAL_PATH)
+    """Pytest path for evaluating scraped outputs."""
 
     @property
     def dataset_path(self) -> pathlib.Path:
@@ -106,6 +96,7 @@ class DatasetCard(DataClassYAMLMixin):
         # code_generation_options = [TO_DICT_ADD_OMIT_NONE_FLAG]
         sort_keys = True
         omit_none = True
+        omit_default = True
 
 
 @lru_cache
