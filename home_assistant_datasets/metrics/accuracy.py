@@ -104,6 +104,8 @@ class AccuracySummary(TaskResultWriter):
         summary_key_name = "-".join(self.summary_keys)
         for key in sorted_keys:
             accuracy = self.accuracy[key]
+            if accuracy.total == 0:
+                continue
             data = {
                 summary_key_name: key,
                 **accuracy.finish(),
