@@ -44,8 +44,7 @@ def _capture_extra_metadata(cls: type[Any], d: Any) -> Any:
     if not extra:
         return d
     result = {k: v for k, v in d.items() if k in known_fields}
-    existing = result.get("metadata")
-    if existing is None:
+    if (existing := result.get("metadata")) is None:
         result["metadata"] = extra
     elif isinstance(existing, dict):
         # Explicit metadata entries take precedence over undeclared top-level keys.
@@ -114,6 +113,7 @@ class Action(DataClassYAMLMixin):
 
     class Config(BaseConfig):
         code_generation_options = ["TO_DICT_ADD_OMIT_NONE_FLAG"]
+        # Undeclared YAML keys are captured into `metadata` by __pre_deserialize__.
         forbid_extra_keys = False
         sort_keys = False
         omit_none = True
@@ -167,6 +167,7 @@ class Record(DataClassYAMLMixin):
 
     class Config(BaseConfig):
         code_generation_options = ["TO_DICT_ADD_OMIT_NONE_FLAG"]
+        # Undeclared YAML keys are captured into `metadata` by __pre_deserialize__.
         forbid_extra_keys = False
         sort_keys = True
         omit_none = True
