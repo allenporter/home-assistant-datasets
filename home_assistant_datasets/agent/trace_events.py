@@ -47,18 +47,21 @@ class TokenStatsBank:
 
     def summary_data(self) -> dict[str, Any]:
         """Return a summary of the token stats as a dictionary."""
+        token_sum = self.sum()
         return {
             "token_avg": dataclasses.asdict(self.avg()),
-            "token_sum": dataclasses.asdict(self.sum()),
-            "token_input_cache_ratio": round(
-                sum(s.cached_input_tokens for s in self.stats)
-                / sum(s.input_tokens for s in self.stats),
-                2,
+            "token_sum": dataclasses.asdict(token_sum),
+            "token_input_cache_ratio": (
+                round(token_sum.cached_input_tokens / token_sum.input_tokens, 2)
+                if token_sum.input_tokens
+                else 0.0
             ),
         }
 
     def avg(self) -> TokenStats:
         """Average the number of tokens across tasks."""
+        if not self.stats:
+            return self.sum()
         return TokenStats(
             input_tokens=round(
                 sum(s.input_tokens for s in self.stats) / len(self.stats), 2
@@ -137,5 +140,5 @@ def find_llm_call(trace_events: list[dict[str, Any]]) -> dict[str, Any] | None:
 def token_stats_from_context(context: dict[str, Any]) -> TokenStats | None:
     """Extract the TokenStats from the collection context."""
     return find_token_stats(
-        context.get("conversation_trace", {}), duration_ms=context.get("duration_ms", 0)
+        context.get("conversation_trace", []), duration_ms=context.get("duration_ms", 0)
     )

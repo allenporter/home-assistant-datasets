@@ -54,7 +54,7 @@ def scrape_record_from_output(model_output: ModelOutput) -> ScrapeRecord:
             "category": model_output.category,
             "text": model_output.task["input_text"],
             "tool_call": find_llm_call(
-                model_output.context.get("conversation_trace", {})
+                model_output.context.get("conversation_trace", [])
             ),
             "response": model_output.response,
         },
