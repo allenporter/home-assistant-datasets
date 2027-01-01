@@ -411,3 +411,128 @@ def test_pytest_agent_dataset_card_override_controls_admin_context(
         plugins=PLUGINS,
     )
     result.assert_outcomes(passed=3)
+
+
+def test_pytest_agent_dataset_card_components(pytester: pytest.Pytester) -> None:
+    """DatasetCard.components are set up before agent creation and omitted safely."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture(name="model_id", scope="module")
+        def model_id_fixture() -> str:
+            return "assistant"
+        """
+    )
+    pytester.makepyfile(
+        test_with_components="""
+        import pytest
+        from homeassistant.core import HomeAssistant
+        from home_assistant_datasets.agent import ConversationAgent
+        from home_assistant_datasets.datasets.dataset_card import DatasetCard
+
+        @pytest.fixture(name="dataset_card", scope="module")
+        def dataset_card_fixture() -> DatasetCard:
+            return DatasetCard(
+                name="components-ds",
+                description="Dataset requesting extra components",
+                urls=[],
+                components=["conversation", "zone", "persistent_notification", "zone"],
+            )
+
+        @pytest.fixture(name="conversation_context")
+        def spy_context(configure_prerequisites: None, hass: HomeAssistant) -> None:
+            # Must run after configure_prerequisites and before agent creation.
+            assert {"zone", "persistent_notification"} <= hass.config.components
+
+        def test_extra_components_loaded(
+            hass: HomeAssistant, agent: ConversationAgent
+        ) -> None:
+            assert {"homeassistant", "conversation", "zone", "persistent_notification"} <= (
+                hass.config.components
+            )
+        """,
+        test_without_components="""
+        import pytest
+        from homeassistant.core import HomeAssistant
+        from home_assistant_datasets.agent import ConversationAgent
+        from home_assistant_datasets.datasets.dataset_card import DatasetCard
+
+        @pytest.fixture(name="dataset_card")
+        def dataset_card_fixture() -> DatasetCard:
+            return DatasetCard(name="default-ds", description="Default", urls=[])
+
+        def test_only_default_components_loaded(
+            hass: HomeAssistant, agent: ConversationAgent
+        ) -> None:
+            assert {"homeassistant", "conversation"} <= hass.config.components
+            assert "zone" not in hass.config.components
+        """,
+        test_without_dataset_card="""
+        from homeassistant.core import HomeAssistant
+        from home_assistant_datasets.agent import ConversationAgent
+
+        def test_no_dataset_card_loads_defaults(
+            hass: HomeAssistant, agent: ConversationAgent
+        ) -> None:
+            assert {"homeassistant", "conversation"} <= hass.config.components
+            assert "zone" not in hass.config.components
+        """,
+        test_broken_dataset_card="""
+        import pytest
+        from homeassistant.core import HomeAssistant
+        from home_assistant_datasets.agent import ConversationAgent
+
+        @pytest.fixture(name="dataset_card")
+        def dataset_card_fixture(nonexistent_helper_fixture):
+            return nonexistent_helper_fixture
+
+        def test_broken_fixture_not_masked(
+            hass: HomeAssistant, agent: ConversationAgent
+        ) -> None:
+            pass
+        """,
+    )
+    pytester.makeini(PYTEST_INI)
+
+    result = pytester.runpytest(plugins=PLUGINS)
+    result.assert_outcomes(passed=3, errors=1)
+    assert "fixture 'nonexistent_helper_fixture' not found" in (
+        "\n".join(result.stdout.lines)
+    )
+
+
+def test_pytest_agent_invalid_dataset_card_component(
+    pytester: pytest.Pytester,
+) -> None:
+    """An invalid entry in DatasetCard.components fails setup loudly."""
+    pytester.makepyfile(
+        """
+        import pytest
+        from home_assistant_datasets.agent import ConversationAgent
+        from home_assistant_datasets.datasets.dataset_card import DatasetCard
+
+        @pytest.fixture(name="model_id", scope="module")
+        def model_id_fixture() -> str:
+            return "assistant"
+
+        @pytest.fixture(name="dataset_card")
+        def dataset_card_fixture() -> DatasetCard:
+            return DatasetCard(
+                name="bad-ds",
+                description="Invalid component",
+                urls=[],
+                components=["nonexistent_component_xyz"],
+            )
+
+        def test_invalid_component_fails(agent: ConversationAgent) -> None:
+            pass
+        """
+    )
+    pytester.makeini(PYTEST_INI)
+
+    result = pytester.runpytest(plugins=PLUGINS)
+    result.assert_outcomes(errors=1)
+    assert "Failed to set up component 'nonexistent_component_xyz'" in (
+        "\n".join(result.stdout.lines)
+    )
