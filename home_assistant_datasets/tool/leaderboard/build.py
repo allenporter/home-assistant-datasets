@@ -51,6 +51,10 @@ Implementation notes:
 
 TOP_N = 12
 
+# Use CSafeLoader when available without enabling FastSafeLoader's custom tags
+# (!include, !include_text, !secret) on data-only reports.yaml files.
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 
 def create_arguments(args: argparse.ArgumentParser) -> None:
     """Get parsed passed in arguments."""
@@ -120,7 +124,8 @@ def parse_model_reports(
                 f"Report file {report_file} does not exist, make sure `eval` is run first"
             )
 
-        report = yaml.load(eval_report.report_file.read_text(), Loader=yaml.CSafeLoader)
+        with report_file.open(encoding="utf-8") as report_fd:
+            report = yaml.load(report_fd, Loader=_YAML_LOADER)
         for model_data in report:
             model_id = model_data["model_id"]
             if model_id not in model_scores:
@@ -207,30 +212,59 @@ def compute_best_dataset_scores(
     """Compute the models that scored highest on each dataset."""
     best_dataset_scores = {}
     for dataset in SCORED_DATASETS:
-        max = 0.0
-        best: set[str] = set({})
+        max_score = 0.0
+        best: set[str] = set()
         for model in best_model_scores:
             if (record := best_model_scores[model].get(dataset)) is None:
                 continue
             value = record.good_percent_value()
-            if value > max:
-                max = value
+            if value <= 0:
+                continue
+            if value > max_score:
+                max_score = value
                 best = {model}
-            elif value >= max:
-                best = best | {model}
+            elif value == max_score:
+                best.add(model)
         best_dataset_scores[dataset] = best
     return best_dataset_scores
+
+
+def select_chart_scores(
+    best_model_scores: dict[str, dict[str, ModelRecord]],
+    dataset: str,
+) -> tuple[list[str], list[float]]:
+    """Select the top scoring models and percentage scores for a dataset chart."""
+    ranked = sorted(
+        (
+            (model_id, record.good_percent_value())
+            for model_id, records in best_model_scores.items()
+            if (record := records.get(dataset)) is not None
+            and record.good_percent_value() > 0
+        ),
+        key=lambda item: item[1],
+        reverse=True,
+    )[:TOP_N]
+    return (
+        [model_id for model_id, _ in ranked],
+        [score * 100 for _, score in ranked],
+    )
 
 
 def create_leaderboard_table(
     best_model_scores: dict[str, dict[str, ModelRecord]],
 ) -> str:
     """Create leaderboard markdown table."""
+    display_datasets = [*DATASETS, AVERAGE_SCORE]
     cols = ["Model"]
-    first_model_id = next(iter(best_model_scores.keys()))
-    for dataset in DATASETS:
-        assert best_model_scores[first_model_id][dataset]
-        num_samples = best_model_scores[first_model_id][dataset].total
+    for dataset in display_datasets:
+        num_samples = max(
+            (
+                records[dataset].total
+                for records in best_model_scores.values()
+                if dataset in records
+            ),
+            default=0,
+        )
         text = [
             dataset,
             " ",
@@ -247,8 +281,9 @@ def create_leaderboard_table(
     rows = []
     for model_id, dataset_scores in best_model_scores.items():
         row = [model_id]
-        for dataset, best_record in dataset_scores.items():
-            if best_record.total == 0:
+        for dataset in display_datasets:
+            best_record = dataset_scores.get(dataset)
+            if best_record is None or best_record.total == 0:
                 row.append("")
                 continue
             ci = best_record.confidence_interval
@@ -319,16 +354,7 @@ def run(args: argparse.Namespace) -> int:
     model_colors = chart.color_map(best_model_scores.keys())
     # Generate a bar chart for each dataset
     for dataset in DATASETS:
-        models = []
-        scores = []
-        for model_id, records in best_model_scores.items():
-            best_record = records[dataset]
-            if best_record.good_percent_value() == 0:
-                continue
-            models.append(model_id)
-            scores.append(best_record.good_percent_value() * 100)
-            if len(models) >= TOP_N:
-                break
+        models, scores = select_chart_scores(best_model_scores, dataset)
 
         # Add an empty value to give more space outside of the controls
         models.append(".")
