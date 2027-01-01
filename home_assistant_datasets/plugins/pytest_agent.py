@@ -246,8 +246,7 @@ def _configured_llm_api_ids(model_config: ModelConfig) -> set[str]:
 
 def _requires_admin_context(hass: HomeAssistant, model_config: ModelConfig) -> bool:
     """Return True when any configured LLM API requires an admin user."""
-    api_ids = _configured_llm_api_ids(model_config)
-    if not api_ids:
+    if not (api_ids := _configured_llm_api_ids(model_config)):
         return False
     return any(
         api.requires_admin for api in llm.async_get_apis(hass) if api.id in api_ids
