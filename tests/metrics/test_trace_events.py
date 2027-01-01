@@ -6,7 +6,7 @@ from unittest.mock import patch
 from homeassistant.components.conversation import trace
 from syrupy import SnapshotAssertion
 
-from home_assistant_datasets.agent.trace_events import (
+from home_assistant_datasets.metrics.trace_events import (
     AGENT_DETAIL_EVENT_TYPE,
     TOOL_CALL_EVENT_TYPES,
     TokenStats,
@@ -74,7 +74,7 @@ def test_token_stats_bank_zero_input_tokens() -> None:
 def test_token_stats_from_context_missing_trace() -> None:
     """Missing conversation_trace defaults cleanly to an empty list."""
     with patch(
-        "home_assistant_datasets.agent.trace_events.find_token_stats",
+        "home_assistant_datasets.metrics.trace_events.find_token_stats",
         return_value=None,
     ) as mock_find:
         assert token_stats_from_context({}) is None

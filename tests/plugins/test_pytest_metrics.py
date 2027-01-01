@@ -40,7 +40,7 @@ TEST_FILE_CONTENTS_FORMAT = """
 
     import pytest
 
-    from home_assistant_datasets.agent.trace_events import TokenStats
+    from home_assistant_datasets.metrics.trace_events import TokenStats
     from home_assistant_datasets.metrics.report import ScrapeRecord
 
     @pytest.mark.eval_model_outputs
