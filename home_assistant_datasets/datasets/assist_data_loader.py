@@ -153,7 +153,8 @@ def read_record_sources(dataset_card: DatasetCard) -> Generator[RecordSource]:
 def read_record(filename: pathlib.Path) -> Record:
     """Read the dataset record"""
     try:
-        return yaml_decode(filename.open(), Record)
+        with filename.open() as fd:
+            return yaml_decode(fd, Record)
     except MissingField as err:
         raise ValueError(f"Dataset record invalid {filename}: {err}") from err
 

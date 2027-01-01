@@ -59,7 +59,8 @@ def token_stats(
     for token_stats_file in sorted(
         list(assist_report_dir.glob(f"**/{TOKEN_STATS_FILE}"))
     ):
-        data = yaml.load(token_stats_file.open(), Loader=yaml.Loader)
+        with token_stats_file.open() as fd:
+            data = yaml.safe_load(fd)
         for model_info in data:
             if not (model_id := model_info.get("model_id")):
                 continue

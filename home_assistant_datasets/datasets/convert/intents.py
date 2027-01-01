@@ -15,6 +15,7 @@ from home_assistant_datasets.datasets.assist_data_loader import (
     ToolCall,
 )
 from home_assistant_datasets.datasets.dataset_card import DATASET_CARD_FILE, DatasetCard
+from home_assistant_datasets.yaml_loaders import yaml_dump
 
 __all__ = [
     "convert_intent_tests",
@@ -131,6 +132,10 @@ UNSUPPORTED_INTENTS = {
 def fixture_filename_parts(filename: pathlib.Path) -> tuple[str, str]:
     """Extract the entity domain and intent under test."""
     parts = filename.stem.rsplit("_", maxsplit=1)
+    if len(parts) != 2:
+        raise ValueError(
+            f"Expected '<domain>_<intent>.yaml' filename, got '{filename.name}'"
+        )
     return (parts[0], parts[1])
 
 
@@ -165,7 +170,8 @@ def convert_fixture(
 def convert_intent_test(intent_test_file: pathlib.Path) -> Record | None:
     """Convert a single intent test file to an intents assist dataset."""
     domain, _ = fixture_filename_parts(intent_test_file)
-    content = yaml.load(intent_test_file.open(), Loader=yaml.Loader)
+    with intent_test_file.open() as fd:
+        content = yaml.safe_load(fd)
     actions: list[Action] = []
     for test in content.get("tests") or []:
         if not (sentences := test["sentences"]):
@@ -198,14 +204,7 @@ def write_record(
     record: Record | inventory.Inventory, intent_dataset_file: pathlib.Path
 ) -> None:
     """Write the record file to the destination."""
-    intent_dataset_file.write_text(
-        yaml.dump(
-            record.to_dict(omit_none=True),
-            sort_keys=False,
-            explicit_start=True,
-            allow_unicode=True,
-        )
-    )
+    intent_dataset_file.write_text(yaml_dump(record.to_dict(omit_none=True)))
 
 
 def validate_fixture(filename: pathlib.Path) -> None:
@@ -228,11 +227,15 @@ def supported_files(
     Returns a tuple of fixture filenames and test filenames. Populates the
     list of unknown_domains and unnnkown_intents
     """
-    fixture: str | None
+    fixture: str | None = None
     intents: list[str] = []
     for filename in intents_test_subdir.iterdir():
+        if not filename.is_file() or filename.suffix != ".yaml":
+            continue
         if filename.name == FIXTURES_FILE:
             fixture = filename.name
+            continue
+        if "_" not in filename.stem:
             continue
 
         (domain, intent) = fixture_filename_parts(filename)
@@ -297,9 +300,8 @@ def convert_intent_tests(
             progress.update()
 
     if progress is not None:
-        progress.clear()
+        progress.reset(total=len(mappings))
         progress.set_description("Copying intents")
-        progress.total = len(mappings)
     for mapping in mappings:
         src_path, dst_path, fixture_name, test_file_names = mapping
         records_to_write: list[tuple[pathlib.Path, Record]] = []
@@ -328,11 +330,4 @@ def convert_intent_tests(
 
     dataset_card_file = intents_dataset_path / DATASET_CARD_FILE
     _LOGGER.info("Writing dataset card: %s", str(dataset_card_file))
-    dataset_card_file.write_text(
-        yaml.dump(
-            _create_dataset_card().to_dict(),
-            sort_keys=False,
-            explicit_start=True,
-            allow_unicode=True,
-        )
-    )
+    dataset_card_file.write_text(yaml_dump(_create_dataset_card().to_dict()))

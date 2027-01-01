@@ -2,9 +2,8 @@
 
 import io
 
-import yaml
-
 from home_assistant_datasets.agent.trace_events import TokenStatsBank
+from home_assistant_datasets.yaml_loaders import yaml_dump
 
 from .report import ScrapeRecord, ScrapeRecordWriter
 
@@ -41,4 +40,4 @@ class ModelTokenStats(ScrapeRecordWriter):
             token_stats = self.token_stats[model_id]
             data = {"model_id": model_id, **token_stats.summary_data()}
             items.append(data)
-        print(yaml.dump(items, sort_keys=False, explicit_start=True), file=self._fd)
+        print(yaml_dump(items), file=self._fd)

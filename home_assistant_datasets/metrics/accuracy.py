@@ -5,7 +5,7 @@ import itertools
 import math
 from typing import Any
 
-import yaml
+from home_assistant_datasets.yaml_loaders import yaml_dump
 
 from . import ScrapeRecord, TaskResult
 from .report import TaskResultWriter
@@ -109,4 +109,4 @@ class AccuracySummary(TaskResultWriter):
                 **accuracy.finish(),
             }
             items.append(data)
-        print(yaml.dump(items, sort_keys=False, explicit_start=True), file=self._fd)
+        print(yaml_dump(items), file=self._fd)
