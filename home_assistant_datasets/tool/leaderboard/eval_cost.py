@@ -64,6 +64,8 @@ def token_stats(
         for model_info in data:
             if not (model_id := model_info.get("model_id")):
                 continue
+            if "token_sum" not in model_info or "token_avg" not in model_info:
+                continue
             token_sum = model_info["token_sum"]
             in_t = int(token_sum["input_tokens"])
             out_t = int(token_sum["output_tokens"])

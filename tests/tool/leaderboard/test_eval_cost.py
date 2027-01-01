@@ -43,3 +43,22 @@ def test_token_stats_rejects_unsafe_yaml_tags(
 
     with pytest.raises(yaml.constructor.ConstructorError):
         list(token_stats(tmp_path))
+
+
+def test_token_stats_skips_tool_stats_only_entries(tmp_path: pathlib.Path) -> None:
+    """token_stats ignores rows without token_sum/token_avg."""
+    stats_file = tmp_path / TOKEN_STATS_FILE
+    stats_file.write_text(
+        "---\n"
+        "- model_id: tool-only\n"
+        "  tool_stats:\n"
+        "    max_tools_sent_avg: 5.0\n"
+        "- model_id: billed-model\n"
+        "  token_sum:\n"
+        "    input_tokens: 100\n"
+        "    output_tokens: 25\n"
+        "  token_avg:\n"
+        "    duration_ms: 200.0\n"
+    )
+
+    assert list(token_stats(tmp_path)) == [("billed-model", 100, 25, 200)]
