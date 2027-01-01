@@ -11,6 +11,7 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 from home_assistant_datasets.yaml_loaders import yaml_decode
 
 __all__ = [
+    "DEFAULT_COLLECT_PATH",
     "DEFAULT_EVAL_PATH",
     "OBSERVE_STATE_ENTITY",
     "OBSERVE_STATE_NONE",
@@ -19,6 +20,7 @@ __all__ = [
     "read_dataset_card",
 ]
 
+DEFAULT_COLLECT_PATH = "home_assistant_datasets/tool/collect"
 DEFAULT_EVAL_PATH = "home_assistant_datasets/tool/eval"
 OBSERVE_STATE_ENTITY = "entity_state"
 OBSERVE_STATE_NONE = "none"
@@ -65,6 +67,9 @@ class DatasetCard(DataClassYAMLMixin):
 
     observe_state: str = field(default=OBSERVE_STATE_ENTITY)
     """State observer mode during collection ('entity_state' or 'none')."""
+
+    collect_path: str = field(default=DEFAULT_COLLECT_PATH)
+    """Pytest path for collecting model outputs."""
 
     eval_path: str = field(default=DEFAULT_EVAL_PATH)
     """Pytest path for evaluating scraped outputs."""

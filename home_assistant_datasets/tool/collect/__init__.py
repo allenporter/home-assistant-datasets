@@ -18,12 +18,12 @@ import pathlib
 from home_assistant_datasets.models import read_model
 from home_assistant_datasets.tool.runner import (
     ALL_DATASETS,
-    COLLECT_TEST_PATH,
     PytestTask,
     add_runner_args,
     build_pytest_command,
     default_output_dir,
     normalize_pytest_args,
+    resolve_collect_path,
     resolve_datasets,
     run_tasks,
 )
@@ -126,8 +126,9 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
             if args.model_output_dir
             else default_output_dir(card)
         )
+        collect_path = resolve_collect_path(card.collect_path, card.dataset_path)
         pytest_args = [
-            COLLECT_TEST_PATH,
+            collect_path,
             f"--models={validated_models}",
             f"--dataset={card.dataset_path}",
             f"--model_output_dir={output_dir}",

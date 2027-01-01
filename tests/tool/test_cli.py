@@ -5,11 +5,15 @@ from __future__ import annotations
 import contextlib
 import pathlib
 import subprocess
+from collections.abc import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from home_assistant_datasets.datasets.dataset_card import DEFAULT_EVAL_PATH
+from home_assistant_datasets.datasets.dataset_card import (
+    DEFAULT_COLLECT_PATH,
+    DEFAULT_EVAL_PATH,
+)
 from home_assistant_datasets.tool import __main__ as cli
 from home_assistant_datasets.tool import collect as collect_cmd
 from home_assistant_datasets.tool import eval as eval_cmd
@@ -326,5 +330,96 @@ def test_resolve_eval_path_relative_and_existing(tmp_path: pathlib.Path) -> None
             runner.resolve_eval_path("tests", dataset_dir) == dataset_tests.as_posix()
         )
         assert runner.resolve_eval_path(".", dataset_dir) == dataset_dir.as_posix()
-        assert runner.resolve_eval_path(str(tmp_path), dataset_dir) == str(tmp_path)
+        assert (
+            runner.resolve_eval_path(str(tmp_path), dataset_dir) == tmp_path.as_posix()
+        )
         assert runner.resolve_eval_path("other", dataset_dir) == "other"
+
+
+def test_resolve_collect_path_default_relative_and_fallback(
+    tmp_path: pathlib.Path,
+) -> None:
+    """resolve_collect_path handles default, dataset-relative, repo-relative, and fallback paths."""
+    dataset_dir = tmp_path / "my_dataset"
+    dataset_collect = dataset_dir / "collect"
+    dataset_collect.mkdir(parents=True)
+    (tmp_path / "collect").mkdir()
+    (tmp_path / "repo_collect").mkdir()
+
+    with contextlib.chdir(tmp_path):
+        assert runner.resolve_collect_path(DEFAULT_COLLECT_PATH) == (
+            runner.COLLECT_TEST_PATH
+        )
+        assert runner.resolve_collect_path(DEFAULT_COLLECT_PATH, dataset_dir) == (
+            runner.COLLECT_TEST_PATH
+        )
+        assert (
+            runner.resolve_collect_path(f"{DEFAULT_COLLECT_PATH}/", dataset_dir)
+            == runner.COLLECT_TEST_PATH
+        )
+        assert (
+            runner.resolve_collect_path("collect", dataset_dir)
+            == dataset_collect.as_posix()
+        )
+        assert runner.resolve_collect_path(".", dataset_dir) == dataset_dir.as_posix()
+        assert (
+            runner.resolve_collect_path("repo_collect", dataset_dir) == "repo_collect"
+        )
+        assert (
+            runner.resolve_collect_path(str(tmp_path), dataset_dir)
+            == tmp_path.as_posix()
+        )
+        assert runner.resolve_collect_path("other", dataset_dir) == "other"
+        assert runner.resolve_collect_path("", dataset_dir) == ""
+
+
+@pytest.mark.parametrize(
+    ("collect_path_yaml", "expected_target"),
+    [
+        (
+            "collect_path: custom_collect\n",
+            lambda ds: (ds / "custom_collect").as_posix(),
+        ),
+        (
+            "collect_path: collectors/custom\n",
+            lambda _ds: "collectors/custom",
+        ),
+        ("", lambda _ds: runner.COLLECT_TEST_PATH),
+    ],
+    ids=["dataset-relative", "repo-relative", "default"],
+)
+def test_collect_build_tasks_uses_configured_collect_path(
+    tmp_path: pathlib.Path,
+    collect_path_yaml: str,
+    expected_target: Callable[[pathlib.Path], str],
+) -> None:
+    """Collect dispatches to dataset-relative, repo-relative, or default collect_path."""
+    dataset_dir = tmp_path / "external_dataset"
+    (dataset_dir / "custom_collect").mkdir(parents=True)
+    (tmp_path / "collectors" / "custom").mkdir(parents=True)
+    (dataset_dir / "dataset_card.yaml").write_text(
+        f"name: external\ndescription: External dataset\nurls: []\n{collect_path_yaml}"
+    )
+    out_dir = tmp_path / "out"
+    models_dir = pathlib.Path("models").resolve().as_posix()
+    args = cli.get_arguments(
+        [
+            "collect",
+            "--models=assistant",
+            f"--dataset={dataset_dir}",
+            f"--model-output-dir={out_dir}",
+            f"--models-dir={models_dir}",
+        ]
+    )
+    with contextlib.chdir(tmp_path):
+        tasks = collect_cmd.build_tasks(args)
+    assert len(tasks) == 1
+    assert tasks[0].command == runner.build_pytest_command(
+        [
+            expected_target(dataset_dir),
+            "--models=assistant",
+            f"--dataset={dataset_dir}",
+            f"--model_output_dir={out_dir}",
+            f"--models_dir={models_dir}",
+        ]
+    )

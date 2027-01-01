@@ -18,6 +18,7 @@ from importlib.metadata import PackageNotFoundError, version
 import yaml
 
 from home_assistant_datasets.datasets.dataset_card import (
+    DEFAULT_COLLECT_PATH,
     DEFAULT_EVAL_PATH,
     DatasetCard,
     read_dataset_card,
@@ -31,6 +32,7 @@ _TOOL_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_DATASETS_DIR = pathlib.Path("datasets")
 DEFAULT_REPORTS_DIR = pathlib.Path("reports")
 COLLECT_TEST_PATH = (_TOOL_DIR / "collect").as_posix()
+EVAL_TEST_PATH = (_TOOL_DIR / "eval").as_posix()
 ALL_DATASETS = "all"
 FAILURE_LOG_TAIL_LINES = 20
 
@@ -76,16 +78,39 @@ def default_output_dir(dataset_card: DatasetCard) -> pathlib.Path:
     return DEFAULT_REPORTS_DIR / dataset_card.name / get_ha_version()
 
 
-def resolve_eval_path(eval_path: str, dataset_path: pathlib.Path | None = None) -> str:
-    """Resolve an eval path relative to the package or dataset directory."""
-    candidate = pathlib.Path(eval_path)
-    if candidate.as_posix() == DEFAULT_EVAL_PATH:
-        return (_TOOL_DIR / "eval").as_posix()
+def _resolve_tool_path(
+    target_path: str,
+    default_path: str,
+    builtin_path: str,
+    dataset_path: pathlib.Path | None = None,
+) -> str:
+    """Resolve a pytest target path via package default, dataset directory, or fallback."""
+    if not target_path:
+        return target_path
+    candidate = pathlib.Path(target_path)
+    if candidate.as_posix() == default_path:
+        return builtin_path
     if not candidate.is_absolute() and dataset_path is not None:
         dataset_relative = dataset_path / candidate
         if dataset_relative.exists():
             return dataset_relative.as_posix()
-    return eval_path
+    return candidate.as_posix()
+
+
+def resolve_collect_path(
+    collect_path: str, dataset_path: pathlib.Path | None = None
+) -> str:
+    """Resolve a collect path via package default, dataset directory, or fallback."""
+    return _resolve_tool_path(
+        collect_path, DEFAULT_COLLECT_PATH, COLLECT_TEST_PATH, dataset_path
+    )
+
+
+def resolve_eval_path(eval_path: str, dataset_path: pathlib.Path | None = None) -> str:
+    """Resolve an eval path via package default, dataset directory, or fallback."""
+    return _resolve_tool_path(
+        eval_path, DEFAULT_EVAL_PATH, EVAL_TEST_PATH, dataset_path
+    )
 
 
 def infer_eval_path(output_dir: pathlib.Path) -> str:
