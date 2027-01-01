@@ -45,7 +45,7 @@ HA_VERSION=$(uv pip freeze | grep "^homeassistant==" | cut -d= -f3)
 OUTPUT_DIR="reports/automations/${HA_VERSION}"
 
 # Scrape solutions from a model (pass -k <problem> to filter to a single problem)
-pytest home_assistant_datasets/tool/automation/collect \
+pytest home_assistant_datasets/tool/collect \
   --models=llama3.1 \
   --dataset=datasets/automations/ \
   --model_output_dir=${OUTPUT_DIR}

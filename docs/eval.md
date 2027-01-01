@@ -222,27 +222,16 @@ HA_VERSION=$(uv pip freeze | grep "^homeassistant==" | cut -d= -f3)
 If you omit `--model_output_dir` during `collect`, it defaults to
 `reports/<dataset>/<homeassistant_version>`.
 
-To scrape an assist-family dataset (`assist`, `assist-mini`, `questions`, or
-`intents`):
+To scrape any dataset (`assist`, `assist-mini`, `questions`, `intents`, or
+`automations`):
 
 ```bash
 DATASET="datasets/assist/"
 MODEL="llama3.1"
 OUTPUT_DIR="reports/assist/${HA_VERSION}"
-pytest home_assistant_datasets/tool/assist/collect \
+pytest home_assistant_datasets/tool/collect \
   --models=${MODEL} \
   --dataset=${DATASET} \
-  --model_output_dir=${OUTPUT_DIR}
-```
-
-To scrape the `automations` dataset:
-
-```bash
-MODEL="llama3.1"
-OUTPUT_DIR="reports/automations/${HA_VERSION}"
-pytest home_assistant_datasets/tool/automation/collect \
-  --models=${MODEL} \
-  --dataset=datasets/automations/ \
   --model_output_dir=${OUTPUT_DIR}
 ```
 
@@ -260,7 +249,7 @@ Score scraped outputs for assist-family datasets (`assist`, `assist-mini`,
 `questions`, `intents`):
 
 ```bash
-pytest home_assistant_datasets/tool/assist/eval --model_output_dir=${OUTPUT_DIR}
+pytest home_assistant_datasets/tool/eval --model_output_dir=${OUTPUT_DIR}
 ```
 
 Score scraped outputs for the `automations` dataset:

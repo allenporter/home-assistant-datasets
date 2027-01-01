@@ -14,7 +14,7 @@ def test_automation(snapshot: SnapshotAssertion) -> None:
         run_cmd(
             [
                 "pytest",
-                "home_assistant_datasets/tool/automation/collect",
+                "home_assistant_datasets/tool/collect",
                 "--models=assistant",
                 "--dataset=./datasets/automations",
                 f"--model_output_dir={tmpdir}",

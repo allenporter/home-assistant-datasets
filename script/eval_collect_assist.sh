@@ -53,4 +53,4 @@ else
   exit 1
 fi
 
-pytest home_assistant_datasets/tool/assist/collect --models=${MODEL} --dataset=${DATASET} --model_output_dir=${OUTPUT_DIR}
+pytest home_assistant_datasets/tool/collect --models=${MODEL} --dataset=${DATASET} --model_output_dir=${OUTPUT_DIR}

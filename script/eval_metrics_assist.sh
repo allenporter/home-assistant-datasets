@@ -25,5 +25,5 @@ if [ ! -d "${OUTPUT_DIR}" ]; then
   exit 1
 fi
 
-pytest home_assistant_datasets/tool/assist/eval --model_output_dir=${OUTPUT_DIR}
+pytest home_assistant_datasets/tool/eval --model_output_dir=${OUTPUT_DIR}
 cat ${OUTPUT_DIR}/reports.yaml

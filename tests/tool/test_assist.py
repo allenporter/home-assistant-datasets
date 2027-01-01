@@ -14,7 +14,7 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
         run_cmd(
             [
                 "pytest",
-                "home_assistant_datasets/tool/assist/collect",
+                "home_assistant_datasets/tool/collect",
                 "--models=assistant",
                 "--dataset=./datasets/assist",
                 f"--model_output_dir={tmpdir}",
@@ -28,7 +28,7 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
         run_cmd(
             [
                 "pytest",
-                "home_assistant_datasets/tool/assist/eval",
+                "home_assistant_datasets/tool/eval",
                 f"--model_output_dir={tmpdir}",
             ]
         )

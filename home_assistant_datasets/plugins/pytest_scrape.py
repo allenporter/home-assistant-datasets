@@ -96,7 +96,7 @@ def pytest_generate_tests(metafunc: Any) -> None:
     metafunc.parametrize("model_id", models, scope="module")
 
     output_dir = _get_output_dir(metafunc.config)
-    pathlib.Path(output_dir).mkdir(exist_ok=True)
+    pathlib.Path(output_dir).mkdir(parents=True, exist_ok=True)
     metafunc.parametrize("output_path", [output_dir], scope="module")
 
 
