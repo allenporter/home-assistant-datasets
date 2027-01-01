@@ -1,11 +1,7 @@
-"""The trace_events module is related to events captured when scraping model outputs.
+"""Helpers for parsing conversation trace events from scraped model outputs.
 
-This is used during the collect phase during the conversation agent calls to
-capture runtime data or tracing such as details of the conversation or other
-stats.
-
-This can also be used in the evaluation state to interpret the collected
-model outputs or tracing.
+Used during evaluation and metrics reporting to extract token usage statistics
+and LLM tool call details from serialized conversation traces.
 """
 
 import dataclasses
@@ -18,10 +14,13 @@ AGENT_DETAIL_EVENT_TYPE = "agent_detail"
 TOOL_CALL_EVENT_TYPES = ("tool_call", "llm_tool_call")
 
 __all__ = [
+    "AGENT_DETAIL_EVENT_TYPE",
+    "TOOL_CALL_EVENT_TYPES",
     "TokenStats",
     "TokenStatsBank",
     "find_llm_call",
     "find_token_stats",
+    "token_stats_from_context",
 ]
 
 

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import trace_events
 from .trace_events import TokenStats
 
 __all__ = [

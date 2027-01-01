@@ -14,12 +14,11 @@ from unittest.mock import mock_open, patch
 
 import pytest
 import pytest_homeassistant
-import yaml
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from home_assistant_datasets.yaml_loaders import FastSafeLoader
+from home_assistant_datasets.yaml_loaders import yaml_safe_load
 
 tc_dir = pathlib.Path(pytest_homeassistant.__file__).parent / "testing_config"
 if str(tc_dir) not in sys.path:
@@ -66,20 +65,17 @@ async def disable_event_loop_debug(enable_event_loop_debug: None) -> None:
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(
+    disable_event_loop_debug: None,
     enable_custom_integrations: None,
 ) -> Generator[None, None, None]:
     """Enable custom integration."""
-    _ = enable_custom_integrations  # unused
+    _ = disable_event_loop_debug, enable_custom_integrations  # unused
     yield
 
 
 @pytest.fixture(autouse=True)
-async def mock_default_components(
-    disable_event_loop_debug: None,
-    hass: HomeAssistant,
-) -> None:
+async def mock_default_components(hass: HomeAssistant) -> None:
     """Fixture to setup required default components."""
-    _ = disable_event_loop_debug
     assert await async_setup_component(hass, "homeassistant", {})
 
 
@@ -185,7 +181,7 @@ def validate_entities(
         return
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 
-    inventory = yaml.load(synthetic_home_yaml, Loader=FastSafeLoader)
+    inventory = yaml_safe_load(synthetic_home_yaml)
     assert inventory
     if not (entities := inventory.get("entities")):
         raise ValueError(

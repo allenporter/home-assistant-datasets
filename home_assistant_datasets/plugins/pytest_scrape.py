@@ -10,7 +10,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-import yaml
 from homeassistant.components.conversation import async_converse
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -30,7 +29,7 @@ from home_assistant_datasets.scrape import (
     ScrapeConfig,
     write_scrape_context,
 )
-from home_assistant_datasets.yaml_loaders import FastSafeLoader, yaml_dump
+from home_assistant_datasets.yaml_loaders import yaml_dump, yaml_safe_load
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -173,7 +172,7 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
 
     # Find the fixtures for this directory. States will be overridden below.
     synthetic_home_config = fixture_path.read_text()
-    synthetic_home_yaml = yaml.load(synthetic_home_config, Loader=FastSafeLoader)
+    synthetic_home_yaml = yaml_safe_load(synthetic_home_config)
 
     # Override any state data
     entities = synthetic_home_yaml.get("entities", [])

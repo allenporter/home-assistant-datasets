@@ -21,7 +21,7 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
                 "--categories=light",
                 "--count=1",
                 "-k",
-                "kitchen_light_off or shut_off_the_upstairs_lights_please",
+                "kitchen_light_off or shut_off_the_upstairs_lights_please or turn_off_the_light",
             ]
         )
         # Ensure the scrape succeeded before proceeding

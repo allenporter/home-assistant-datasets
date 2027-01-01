@@ -1,6 +1,8 @@
 """Tests for the trace_events module."""
 
 import dataclasses
+import subprocess
+import sys
 from unittest.mock import patch
 
 from homeassistant.components.conversation import trace
@@ -85,3 +87,25 @@ def test_trace_event_type_constants_match_homeassistant() -> None:
     """Plain-string trace event constants stay in sync with Home Assistant."""
     assert AGENT_DETAIL_EVENT_TYPE == trace.ConversationTraceEventType.AGENT_DETAIL
     assert trace.ConversationTraceEventType.TOOL_CALL in TOOL_CALL_EVENT_TYPES
+
+
+def test_pytest_metrics_does_not_import_homeassistant_or_agent() -> None:
+    """Importing metrics and pytest_metrics must not pull in Home Assistant or agent."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, home_assistant_datasets.plugins.pytest_metrics; "
+                "bad = [m for m in sys.modules if m == 'homeassistant' "
+                "or m.startswith('homeassistant.') "
+                "or m == 'home_assistant_datasets.agent' "
+                "or m.startswith('home_assistant_datasets.agent.')]; "
+                "assert not bad, bad"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

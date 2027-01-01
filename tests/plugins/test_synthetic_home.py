@@ -73,7 +73,34 @@ def restore_tz() -> Generator[None, None, None]:
     dt_util.set_default_time_zone(datetime.UTC)
 
 
-async def test_success(hass: HomeAssistant, synthetic_home_config_entry: ConfigEntry) -> None:
+@pytest.fixture(name="debug_at_hass_start", scope="session")
+def debug_at_hass_start_fixture() -> list[bool]:
+    return []
+
+
+@pytest.fixture(autouse=True, scope="session")
+def record_debug_during_hass_setup(
+    debug_at_hass_start: list[bool],
+) -> Generator[None, None, None]:
+    import pytest_homeassistant.plugins as ha_plugins
+    from unittest.mock import patch
+
+    orig = ha_plugins.async_test_home_assistant
+
+    def _wrapped(*args, **kwargs):
+        debug_at_hass_start.append(asyncio.get_running_loop().get_debug())
+        return orig(*args, **kwargs)
+
+    with patch.object(ha_plugins, "async_test_home_assistant", side_effect=_wrapped):
+        yield
+
+
+async def test_success(
+    hass: HomeAssistant,
+    synthetic_home_config_entry: ConfigEntry,
+    debug_at_hass_start: list[bool],
+) -> None:
+    assert debug_at_hass_start == [False]
     assert not asyncio.get_running_loop().get_debug()
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 

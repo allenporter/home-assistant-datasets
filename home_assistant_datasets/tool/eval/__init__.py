@@ -67,9 +67,11 @@ def _build_eval_pytest_args(
 ) -> list[str]:
     """Build pytest args for an eval target, skipping pytest-homeassistant when unused."""
     pytest_args: list[str] = []
-    if eval_path == resolve_eval_path(DEFAULT_EVAL_PATH):
+    if eval_path in (DEFAULT_EVAL_PATH, resolve_eval_path(DEFAULT_EVAL_PATH)):
         pytest_args.extend(["-p", "no:homeassistant"])
-    pytest_args.extend([eval_path, f"--model_output_dir={output_dir}", *extra_args])
+    pytest_args.extend(
+        [eval_path, f"--model_output_dir={output_dir.as_posix()}", *extra_args]
+    )
     return pytest_args
 
 

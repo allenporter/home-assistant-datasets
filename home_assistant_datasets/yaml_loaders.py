@@ -41,6 +41,11 @@ class FastSafeLoader(_DEFAULT_LOADER):
         super().__init__(stream)
 
 
+def yaml_safe_load(stream: Any) -> Any:
+    """Load a YAML document using the fastest safe loader without custom tags."""
+    return yaml.load(stream, Loader=_DEFAULT_LOADER)
+
+
 def _default_decoder(stream: Any) -> Any:
     """Decode a YAML document using the custom tag constructors."""
     return yaml.load(stream, Loader=FastSafeLoader)
@@ -59,7 +64,11 @@ def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
     but accepts a stream rather than content string in order to implement
     custom tags based on the current filename.
     """
-    return _get_yaml_decoder(shape_type).decode(stream)  # type: ignore[no-any-return]
+    try:
+        decoder = _get_yaml_decoder(shape_type)
+    except TypeError:
+        decoder = YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
+    return decoder.decode(stream)  # type: ignore[no-any-return]
 
 
 def _include_file(loader: yaml.SafeLoader, node: yaml.nodes.ScalarNode) -> Path:
@@ -118,19 +127,15 @@ def _get_secret_constructor(
         return None
 
 
-_DEFAULT_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
-
-
-class PrettySafeDumper(_DEFAULT_DUMPER):
+class PrettySafeDumper(yaml.SafeDumper):
     """Safe YAML dumper with literal block strings, StrEnum, and plain dict mapping."""
 
 
 def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
     """Represent multiline strings using literal block style."""
-    value = str(data)
-    if "\n" in value:
-        return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|")
-    return dumper.represent_scalar("tag:yaml.org,2002:str", value)
+    if "\n" in data:
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data)
 
 
 PrettySafeDumper.add_representer(str, _represent_str)
