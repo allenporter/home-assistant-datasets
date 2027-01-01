@@ -49,11 +49,6 @@ class EvalTask(DataClassYAMLMixin):
     Action metadata keys override record metadata keys on conflict.
     """
 
-    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
-        if not d.get("metadata"):
-            d.pop("metadata", None)
-        return d
-
     @property
     def categories(self) -> list[str]:
         """Labels used for slicing model predictions."""

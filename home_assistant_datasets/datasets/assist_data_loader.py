@@ -108,11 +108,6 @@ class Action(DataClassYAMLMixin):
     def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
         return _capture_extra_metadata(cls, d)
 
-    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
-        if d.get("metadata") == {}:
-            d.pop("metadata", None)
-        return d
-
     class Config(BaseConfig):
         code_generation_options = ["TO_DICT_ADD_OMIT_NONE_FLAG"]
         forbid_extra_keys = False
@@ -154,11 +149,6 @@ class Record(DataClassYAMLMixin):
     @classmethod
     def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
         return _capture_extra_metadata(cls, d)
-
-    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
-        if d.get("metadata") == {}:
-            d.pop("metadata", None)
-        return d
 
     @property
     def categories(self) -> list[str]:
