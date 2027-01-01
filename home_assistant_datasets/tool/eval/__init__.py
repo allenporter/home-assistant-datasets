@@ -13,10 +13,10 @@ import argparse
 import pathlib
 import sys
 
-from home_assistant_datasets.datasets.dataset_card import DEFAULT_EVAL_PATH
 from home_assistant_datasets.tool.leaderboard.config import REPORT_FILE
 from home_assistant_datasets.tool.runner import (
     ALL_DATASETS,
+    EVAL_TEST_PATH,
     PytestTask,
     add_runner_args,
     build_pytest_command,
@@ -24,7 +24,7 @@ from home_assistant_datasets.tool.runner import (
     infer_eval_path,
     normalize_pytest_args,
     resolve_datasets,
-    resolve_eval_path,
+    resolve_pytest_path,
     run_tasks,
 )
 
@@ -70,7 +70,7 @@ def _build_eval_pytest_args(
     # The built-in tool/eval suite evaluates saved YAML outputs offline without
     # Home Assistant; disabling pytest-homeassistant avoids its startup overhead.
     # Custom eval_path targets (e.g. datasets/automations) may require hass.
-    if eval_path in (DEFAULT_EVAL_PATH, resolve_eval_path(DEFAULT_EVAL_PATH)):
+    if eval_path == EVAL_TEST_PATH:
         pytest_args.extend(["-p", "no:homeassistant"])
     pytest_args.extend(
         [eval_path, f"--model_output_dir={output_dir.as_posix()}", *extra_args]
@@ -121,7 +121,9 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
                 continue
             raise ValueError(f"Model output directory does not exist: {output_dir}")
 
-        eval_path = resolve_eval_path(card.eval_path, card.dataset_path)
+        eval_path = resolve_pytest_path(
+            card.eval_path, EVAL_TEST_PATH, card.dataset_path
+        )
         pytest_args = _build_eval_pytest_args(eval_path, output_dir, extra_args)
         tasks.append(
             PytestTask(
