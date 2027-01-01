@@ -1,7 +1,7 @@
 """Test fixtures for loading a conversation agent.
 
 Tests should provide a `model_id` fixture that references a model in the
-registry (either `models.yaml` or `models/` in a yaml file).
+registry (`models/` YAML files).
 
 This also depends on the `pytest_dataset` plugin for loading any dataset
 specific agent configuration needed.
@@ -22,7 +22,6 @@ from pytest_homeassistant import plugins as ha_plugins
 
 from home_assistant_datasets.agent import (
     ConversationAgent,
-    create_ai_task_agent,
     create_default_agent,
 )
 from home_assistant_datasets.datasets.dataset_card import (
@@ -31,7 +30,6 @@ from home_assistant_datasets.datasets.dataset_card import (
 from home_assistant_datasets.models import (
     ModelConfig,
     read_model,
-    read_prerequisites,
 )
 
 # TODO(#12): Support loading from the custom component or core development environment
@@ -71,19 +69,22 @@ def mock_allow_sockets(socket_enabled: Any) -> Generator[None, None, None]:
     pytest_socket.pytest_runtest_teardown()
 
     real_getaddrinfo = ha_plugins._real_getaddrinfo
-    socket.getaddrinfo = real_getaddrinfo
-    socket.gethostbyname = lambda host, *args, **kwargs: real_getaddrinfo(host, None)[
-        0
-    ][4][0]
-    socket.gethostbyname_ex = lambda host, *args, **kwargs: (
-        host,
-        [],
-        [real_getaddrinfo(host, None)[0][4][0]],
-    )
+
+    def _gethostbyname(hostname: str, /) -> str:
+        return str(real_getaddrinfo(hostname, None, socket.AF_INET)[0][4][0])
+
+    def _gethostbyname_ex(hostname: str, /) -> tuple[str, list[str], list[str]]:
+        return (hostname, [], [_gethostbyname(hostname)])
+
+    setattr(socket, "getaddrinfo", real_getaddrinfo)
+    setattr(socket, "gethostbyname", _gethostbyname)
+    setattr(socket, "gethostbyname_ex", _gethostbyname_ex)
     try:
         yield
     finally:
-        socket.getaddrinfo, socket.gethostbyname, socket.gethostbyname_ex = saved
+        setattr(socket, "getaddrinfo", saved[0])
+        setattr(socket, "gethostbyname", saved[1])
+        setattr(socket, "gethostbyname_ex", saved[2])
 
 
 @pytest.fixture(scope="module")
@@ -187,21 +188,8 @@ def rate_limited_agent_fixture(
 @pytest.fixture(name="configure_prerequisites")
 async def configure_prerequisites_fixture(hass: HomeAssistant) -> None:
     """Fixture to load prerequisite integrations."""
-
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
-    assert await async_setup_component(hass, "ai_task", {})
-
-    for entry in read_prerequisites():
-        config_entry = MockConfigEntry(
-            domain=entry.domain,
-            data=entry.config_entry_data,
-            options=entry.config_entry_options,
-            version=entry.version or 1,
-        )
-        config_entry.add_to_hass(hass)
-        await hass.config_entries.async_setup(config_entry.entry_id)
-        assert config_entry.state == ConfigEntryState.LOADED
 
 
 @pytest.fixture(name="agent")
@@ -212,26 +200,3 @@ def agent_fixture(
 ) -> ConversationAgent:
     """Fixture to ensure the conversation agent and config entry are loaded."""
     return rate_limited_agent
-
-
-@pytest.fixture(name="rate_limited_ai_task", scope="module")
-def rate_limited_ai_task_fixture(
-    model_config: ModelConfig,
-) -> ConversationAgent:
-    """Create the conversation agent.
-
-    This is a module level fixture to ensure the rate limit is respected across
-    individual test runs.
-    """
-    entity_id = "ai_task.mock_title"
-    return create_ai_task_agent(entity_id, model_config.rpm)
-
-
-@pytest.fixture(name="ai_task")
-def ai_task_fixture(
-    configure_prerequisites: Any,
-    rate_limited_ai_task: ConversationAgent,
-    conversation_agent_config_entry: ConfigEntry,
-) -> ConversationAgent:
-    """Fixture to ensure the conversation agent and config entry are loaded."""
-    return rate_limited_ai_task

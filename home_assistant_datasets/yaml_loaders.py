@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, Type, TypeVar
 
 import yaml
+import yaml.emitter
+import yaml.representer
 from mashumaro.codecs.yaml import YAMLDecoder
 
 from . import secrets
@@ -17,7 +19,7 @@ T = TypeVar("T")
 _DEFAULT_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
-class FastSafeLoader(_DEFAULT_LOADER):  # type: ignore
+class FastSafeLoader(_DEFAULT_LOADER):
     """The fastest available safe loader, either C or Python.
 
     This exists to support capturing the stream file name in the same way as the
@@ -57,6 +59,10 @@ def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
 def _include_file(loader: yaml.SafeLoader, node: yaml.nodes.ScalarNode) -> Path:
     path = Path(node.value)
     if not path.is_absolute():
+        if not isinstance(loader.name, str):
+            raise FileNotFoundError(
+                f"Could not determine yaml file path from '{loader.name}'"
+            )
         loader_path = Path(loader.name)
         if not loader_path.exists():
             raise FileNotFoundError(

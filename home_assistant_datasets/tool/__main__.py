@@ -5,10 +5,8 @@ import importlib
 import logging
 import sys
 import types
+from collections.abc import Mapping
 from pathlib import Path
-
-# Ensure home assistant recorder is patched before actually loading
-from pytest_homeassistant import patch_recorder  # noqa: F401
 
 from . import convert, leaderboard
 
@@ -22,7 +20,7 @@ SUBCMDS = {
 
 def create_arguments(
     parser: argparse._SubParsersAction,
-    subcmds: dict[str, types.ModuleType],
+    subcmds: Mapping[str, types.ModuleType],
 ) -> None:
     """Recursively add sub commands/submodules and arguments to the parser"""
     for name, module in subcmds.items():

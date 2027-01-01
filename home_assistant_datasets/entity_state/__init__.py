@@ -12,7 +12,6 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 __all__ = [
     "EntityState",
     "EntityStateFixture",
-    "inventory",
     "diff",
 ]
 

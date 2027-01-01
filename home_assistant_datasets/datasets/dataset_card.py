@@ -17,9 +17,6 @@ __all__ = [
 ]
 
 DATASET_CARD_FILE = "dataset_card.yaml"
-DATASET_CARD_FILES = sorted(
-    list(pathlib.Path("datasets").glob(f"**/{DATASET_CARD_FILE}"))
-)
 DATASET_TASK_IGNORE_FILES = {
     "_fixtures.yaml",
     "_home.yaml",
@@ -87,9 +84,10 @@ class DatasetCard(DataClassYAMLMixin):
 
 @lru_cache
 def read_dataset_card(dataset_path: pathlib.Path) -> DatasetCard:
-    """Read a single dastaset configuration file."""
+    """Read a single dataset configuration file."""
     dataset_card = dataset_path / DATASET_CARD_FILE
-    card: DatasetCard = yaml_decode(dataset_card.open(), DatasetCard)
+    with dataset_card.open() as fd:
+        card: DatasetCard = yaml_decode(fd, DatasetCard)
     if card.path is None:
         card.path = str(dataset_path)
     return card

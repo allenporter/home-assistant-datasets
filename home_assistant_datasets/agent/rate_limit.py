@@ -15,17 +15,10 @@ __all__ = [
     "wrap_rate_limit",
 ]
 
-MAX_DELAY = 60 * 1000  # 1 minute
-
 
 def _create_limiter(rpm: int) -> Limiter:
     """Create a rate limiter."""
     rate = Rate(rpm, Duration.MINUTE)
-    import inspect
-
-    sig = inspect.signature(Limiter.__init__)
-    if "max_delay" in sig.parameters:
-        return Limiter(rate, max_delay=MAX_DELAY)  # type: ignore[call-arg]
     return Limiter(rate)
 
 
@@ -46,7 +39,7 @@ class RateLimitedAgent(ConversationAgent):
     ) -> str:
         """Process a text input and return the response."""
         if self._rate_limiter:
-            self._rate_limiter.try_acquire("item")
+            await self._rate_limiter.try_acquire_async("item")
         return await self._agent.async_process(hass, text, structure=structure)
 
     def trace_context(self) -> dict[str, Any]:
