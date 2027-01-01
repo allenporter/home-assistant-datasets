@@ -4,7 +4,7 @@ import logging
 import time
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 
 from .agent import ConversationAgent
 
@@ -30,11 +30,14 @@ class TimedAgent(ConversationAgent):
         text: str,
         *,
         structure: Any | None = None,
+        context: Context | None = None,
     ) -> str:
         """Process a text input and return the response."""
         start = time.monotonic()
         try:
-            return await self._agent.async_process(hass, text, structure=structure)
+            return await self._agent.async_process(
+                hass, text, structure=structure, context=context
+            )
         finally:
             self._elapsed_ms = (time.monotonic() - start) * 1000.0
 

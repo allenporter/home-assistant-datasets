@@ -6,18 +6,24 @@ or `MODELS_DIR`).
 
 If a `dataset_card` fixture is available (for example via `pytest_scrape`),
 dataset-specific model overrides and `system_prompt` are merged automatically.
+When the merged model config requests `llm.LLM_API_HOME_ASSISTANT`,
+`conversation_context` provisions a per-test admin user `Context` and binds it
+onto the `agent` fixture.
 """
 
 import logging
 import pathlib
 import socket
-from collections.abc import Generator
+from collections.abc import Collection, Generator, Mapping
 from typing import Any
 
 import pytest
 import pytest_socket
+from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_LLM_HASS_API
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant import plugins as ha_plugins
 
@@ -189,6 +195,62 @@ def rate_limited_agent_fixture(
     return create_default_agent(conversation_agent_id, model_config.rpm)
 
 
+def _uses_home_assistant_llm_api(value: Any) -> bool:
+    """Return True if an llm_hass_api value includes LLM_API_HOME_ASSISTANT."""
+    if isinstance(value, str):
+        return value == llm.LLM_API_HOME_ASSISTANT
+    if isinstance(value, Collection) and not isinstance(
+        value, (bytes, bytearray, Mapping)
+    ):
+        return llm.LLM_API_HOME_ASSISTANT in value
+    return False
+
+
+def _requires_admin_context(model_config: ModelConfig) -> bool:
+    """Return True when the merged model config requests the admin LLM API."""
+    if model_config.domain == "homeassistant":
+        return False
+    # Match ModelConfig.merge_overrides precedence.
+    if model_config.subentries_data:
+        return any(
+            _uses_home_assistant_llm_api(
+                (subentry.get("data") or {}).get(CONF_LLM_HASS_API)
+            )
+            for subentry in model_config.subentries_data
+            if subentry.get("subentry_type") == "conversation"
+        )
+    options = model_config.config_entry_options or {}
+    return _uses_home_assistant_llm_api(options.get(CONF_LLM_HASS_API))
+
+
+class _ContextAgent(ConversationAgent):
+    """Bind a default Home Assistant Context onto a ConversationAgent."""
+
+    def __init__(self, agent: ConversationAgent, context: Context) -> None:
+        self._agent = agent
+        self._context = context
+
+    async def async_process(
+        self,
+        hass: HomeAssistant,
+        text: str,
+        *,
+        structure: Any | None = None,
+        context: Context | None = None,
+    ) -> str:
+        """Process text, falling back to the fixture context when context is None."""
+        return await self._agent.async_process(
+            hass,
+            text,
+            structure=structure,
+            context=context if context is not None else self._context,
+        )
+
+    def trace_context(self) -> dict[str, Any]:
+        """Record any relevant trace context captured during the requests."""
+        return self._agent.trace_context()
+
+
 @pytest.fixture(name="configure_prerequisites")
 async def configure_prerequisites_fixture(hass: HomeAssistant) -> None:
     """Fixture to load prerequisite integrations."""
@@ -196,11 +258,30 @@ async def configure_prerequisites_fixture(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "conversation", {})
 
 
+@pytest.fixture(name="conversation_context")
+async def conversation_context_fixture(
+    configure_prerequisites: Any,
+    hass: HomeAssistant,
+    merged_model_config: ModelConfig,
+) -> Context | None:
+    """Return an admin user Context when the model requests LLM_API_HOME_ASSISTANT."""
+    if not _requires_admin_context(merged_model_config):
+        return None
+    admin_user = await hass.auth.async_create_user(
+        "home-assistant-datasets",
+        group_ids=[GROUP_ID_ADMIN],
+    )
+    return Context(user_id=admin_user.id)
+
+
 @pytest.fixture(name="agent")
 def agent_fixture(
     configure_prerequisites: Any,
     rate_limited_agent: ConversationAgent,
     conversation_agent_config_entry: ConfigEntry,
+    conversation_context: Context | None,
 ) -> ConversationAgent:
     """Fixture to ensure the conversation agent and config entry are loaded."""
+    if conversation_context is not None:
+        return _ContextAgent(rate_limited_agent, conversation_context)
     return rate_limited_agent

@@ -61,6 +61,7 @@ class ServiceCall(ConversationAgent):
         text: str,
         *,
         structure: Any | None = None,
+        context: Context | None = None,
     ) -> str:
         """Process a text input and return the response."""
         if structure is not None:
@@ -70,6 +71,7 @@ class ServiceCall(ConversationAgent):
             "process",
             {"agent_id": self._agent_id, "text": text},
             blocking=True,
+            context=context,
             return_response=True,
         )
         assert service_response

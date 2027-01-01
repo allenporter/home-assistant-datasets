@@ -5,7 +5,7 @@ import json
 import logging
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .agent import ConversationAgent
@@ -36,6 +36,7 @@ class RetryableAgent(ConversationAgent):
         text: str,
         *,
         structure: Any | None = None,
+        context: Context | None = None,
     ) -> str:
         """Process a text input and return the response."""
         # Run the conversation agent
@@ -49,7 +50,7 @@ class RetryableAgent(ConversationAgent):
             try:
                 async with asyncio.timeout(TIMEOUT):
                     response = await self._agent.async_process(
-                        hass, text, structure=structure
+                        hass, text, structure=structure, context=context
                     )
             except (
                 HomeAssistantError,
