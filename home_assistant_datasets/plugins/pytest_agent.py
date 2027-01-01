@@ -1,14 +1,40 @@
-"""Test fixtures for loading a conversation agent.
+"""Pytest plugin for loading and calling a Home Assistant conversation agent.
 
-Tests should provide a `model_id` fixture that references a model in the
-registry (`models/` YAML files, or the directory configured via `--models-dir`
-or `MODELS_DIR`).
+Enable the plugin in a test module or ``conftest.py``::
 
-If a `dataset_card` fixture is available (for example via `pytest_scrape`),
-dataset-specific model overrides and `system_prompt` are merged automatically.
-When the merged model config requests an LLM API with `requires_admin=True`
-(such as `llm.LLM_API_HOME_ASSISTANT`), `conversation_context` provisions a
-per-test admin user `Context` and binds it onto the `agent` fixture.
+    pytest_plugins = ["home_assistant_datasets.plugins.pytest_agent"]
+
+Required input fixture:
+    - ``model_id`` (module-scoped ``str``): Model identifier in ``models/``
+      (or the directory configured via ``--models-dir`` / ``MODELS_DIR``).
+
+Optional fixtures tests or plugins may define/override to communicate with
+this plugin:
+    - ``dataset_card`` (``DatasetCard``): If present (for example via
+      ``pytest_scrape``), its ``config_entry_data``, ``config_entry_options``,
+      and ``system_prompt`` are merged into ``merged_model_config``.
+    - ``system_prompt`` (``str | None``): Prompt override; takes precedence
+      over ``dataset_card.system_prompt``.
+    - ``configure_prerequisites``: Sets up prerequisite Home Assistant
+      components (defaults to ``homeassistant`` and ``conversation``).
+    - ``conversation_context`` (``Context | None``): Home Assistant ``Context``
+      bound onto ``agent`` for each test. By default, an admin user ``Context``
+      is created automatically whenever any configured ``llm_hass_api`` has
+      ``api.requires_admin=True`` (for example ``llm.LLM_API_HOME_ASSISTANT``).
+      Override this fixture to supply a custom user/context or return ``None``
+      to disable automatic admin provisioning.
+
+Key provided fixtures:
+    - ``model_config`` / ``merged_model_config``: Raw and override-merged
+      ``ModelConfig``.
+    - ``conversation_agent_config_entry``: Loaded ``MockConfigEntry`` (or
+      ``None`` for the built-in ``homeassistant`` NLP agent).
+    - ``rate_limited_agent``: Module-scoped ``ConversationAgent`` preserving
+      RPM rate limiting across tests.
+    - ``agent``: Function-scoped ``ConversationAgent`` ready for
+      ``await agent.async_process(hass, text, context=...)`` and
+      ``agent.trace_context()``. Passing an explicit ``context=`` argument
+      overrides ``conversation_context`` for that call.
 """
 
 import logging
