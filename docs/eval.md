@@ -183,30 +183,33 @@ Evaluation has two phases:
    reports (`reports.yaml`, `report.csv`, `reports-by-category.yaml`, etc.) to
    `reports/<dataset>/<ha_version>/`.
 
-### Option 1: Helper scripts (recommended)
+### Option 1: CLI subcommands (recommended)
 
-The `script/` directory includes wrappers that detect the installed Home
-Assistant version automatically and run `pytest` with the expected paths. Run
-them from the repository root with your virtual environment activated:
+The `home-assistant-datasets` CLI automatically detects the installed Home
+Assistant version, selects each dataset's configured `eval_path` from
+`dataset_card.yaml`, and runs `pytest` per dataset:
 
 ```bash
 # Scrape all 4 leaderboard datasets (assist, assist-mini, questions, automations)
-MODEL=llama3.1 ./script/eval_collect_all_datasets.sh
+home-assistant-datasets collect --models=llama3.1 --dataset=all
 
 # Evaluate all 4 leaderboard datasets
-./script/eval_metrics_all_datasets.sh
+home-assistant-datasets eval --dataset=all
 ```
 
-To run a single dataset:
+To run a single dataset (by short name or directory path) or pass extra filters:
 
 ```bash
-# Scrape a single assist-family dataset (assist, assist-mini, questions, or intents)
-DATASET_NAME=assist MODEL=llama3.1 ./script/eval_collect_assist.sh
-DATASET_NAME=assist ./script/eval_metrics_assist.sh
+# Scrape and evaluate a single dataset
+home-assistant-datasets collect --models=llama3.1 --dataset=assist
+home-assistant-datasets eval --dataset=assist
 
-# Scrape and evaluate the automations dataset
-MODEL=llama3.1 ./script/eval_collect_automations.sh
-./script/eval_metrics_automations.sh
+# Smoke test with sampling, parallel dataset execution, or dry-run preview
+home-assistant-datasets collect --models=llama3.1 --dataset=all --count=1 --sample=5 --parallel
+home-assistant-datasets collect --models=llama3.1 --dataset=assist --dry-run
+
+# Forward additional pytest flags after '--'
+home-assistant-datasets collect --models=llama3.1 --dataset=automations -- -k light_on_door -vv
 ```
 
 ### Option 2: Direct `pytest` commands

@@ -31,11 +31,11 @@ configuration, and leaderboard submission instructions.
 Note that a model may be defined using any conversation agent, including custom
 components.
 
-Using the helper scripts from the repository root (with `.venv` activated):
+Using the CLI from the repository root (with `.venv` activated):
 
 ```bash
-MODEL=llama3.1 ./script/eval_collect_automations.sh
-./script/eval_metrics_automations.sh
+home-assistant-datasets collect --models=llama3.1 --dataset=automations
+home-assistant-datasets eval --dataset=automations
 ```
 
 Or using `pytest` directly:
