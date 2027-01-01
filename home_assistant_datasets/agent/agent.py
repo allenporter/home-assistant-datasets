@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 
 
 class ConversationAgent(ABC):
@@ -16,6 +16,7 @@ class ConversationAgent(ABC):
         text: str,
         *,
         structure: Any | None = None,
+        context: Context | None = None,
     ) -> str:
         """Process a text input and return the response."""
 
