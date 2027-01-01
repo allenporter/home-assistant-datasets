@@ -1,24 +1,36 @@
-"""Module for computing eval metrics from pytest.
+"""Pytest plugin for scoring scraped ModelOutput files and writing eval reports.
 
-This plugin requires that evaluation task tests are annotated with `@pytest.mark.eval_model_outputs`.
-The evaluation will run as a pytest test, generate pass or fail results, then
-aggregate the results and write them to report files.
+Enable the plugin in an eval module or `conftest.py` (no Home Assistant import
+required, so offline runs can pass `-p no:homeassistant -p no:respx`):
 
-The lifecycle of tests and plugin are:
-- The metrics plugin expects `--model_output_dir` to point to an output directory.
-- All tests are examined for presence of `@pytest.mark.eval_model_outputs` which determines
-  the set of tasks to evaluate.
-- The plugin setup will look at all scrape files in the output directory.
-- The evaluation tasks (tests) are parameterized with each relevant scrape file.
-- The plugin examines a test outcome with a success, failure, or skip if not relevant.
-- The plugin report suite will write aggregated metrics to a report file.
-- The plugin report suite will write detailed metrics to a report file.
+    pytest_plugins = ["home_assistant_datasets.plugins.pytest_metrics"]
 
-Internally, the model outputs are read as a `ScrapeRecord` dataclass. This identifies
-the record written by a previous model scrape.
+Run pytest with `--model_output_dir=<path>`, where `<path>` contains
+`<model_id>/*.yaml` files serialized as `ModelOutput` (`_scrape_context.yaml`
+is ignored). Mark each scoring test with `@pytest.mark.eval_model_outputs`
+(optionally `@pytest.mark.eval_model_outputs(task_id="<prefix>")` to filter
+files matching `<prefix>*.yaml`). Marked tests skip when `--model_output_dir`
+is omitted; unmarked tests in the same module coexist without affecting reports;
+fixture setup failures on marked tests are recorded as task failures.
 
-Each pytest test is an eval task. This plugin will examine the pytest output
-and create a `TaskResult` that indicates pass or failure.
+Provided fixtures (module-scoped):
+    - `model_output_file` (`str`): Path to the scraped YAML output file.
+    - `model_output` (`ModelOutput`): Deserialized prediction record.
+    - `scrape_record` (`ScrapeRecord`): Extracted `token_stats`, `tool_stats`,
+      `context`, and CSV `extra_data` (deduplicated per `uuid` across tests).
+
+Generated reports in `--model_output_dir`:
+    - `reports.yaml`, `reports-by-model-test-name.yaml`,
+      `reports-by-model-category.yaml`: Pass-rate summaries (groups with only
+      skipped results are omitted).
+    - `report.csv`: Per-task pass/fail details.
+    - `reports-token-stats.yaml`: Per-model `token_avg`/`token_sum`/
+      `token_input_cache_ratio`, multi-turn `tool_stats` extracted from
+      `context["conversation_trace"]` (plus optional integer
+      `context["total_tools_registered"]`), and `metrics_avg` averaged from
+      finite numeric entries in `context["metrics"]`. Models without token
+      stats omit token fields so leaderboard cost calculation skips them; runs
+      with no token/tool/metric signal leave `reports-token-stats.yaml` empty.
 """
 
 import logging
