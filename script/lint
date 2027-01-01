@@ -8,6 +8,15 @@ cd "$(dirname "$0")/.."
 echo "==> Running linters..."
 
 if command -v uv >/dev/null 2>&1; then
+  export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+  export VIRTUAL_ENV="$PWD/.venv"
+  if [ ! -x ".venv/bin/pytest" ] || [ ! -x ".venv/bin/pre-commit" ]; then
+    echo "==> Syncing virtual environment and dev dependencies..."
+    if [ ! -d ".venv" ]; then
+      uv venv
+    fi
+    uv pip install -r requirements_dev.txt -e . --prerelease=allow
+  fi
   uv run --no-project pre-commit run --all-files
 else
   pre-commit run --all-files

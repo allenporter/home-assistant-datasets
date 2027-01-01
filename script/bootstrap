@@ -8,8 +8,10 @@ cd "$(dirname "$0")/.."
 echo "==> Bootstrapping..."
 
 if command -v uv >/dev/null 2>&1; then
+  export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+  export VIRTUAL_ENV="$PWD/.venv"
   echo "==> Using uv for synchronization..."
-  if [ -z "${VIRTUAL_ENV}" ] && [ ! -d ".venv" ]; then
+  if [ ! -d ".venv" ]; then
     uv venv
   fi
   uv pip install -r requirements_dev.txt -e . --prerelease=allow
@@ -48,11 +50,22 @@ for entry in "${COMPONENTS[@]}"; do
   }
 done
 
-echo "==> Installing pre-commit hooks..."
-if command -v uv >/dev/null 2>&1; then
-  uv run --no-project pre-commit install
+git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
+git_common_dir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+if [ -n "$git_dir" ] && [ -n "$git_common_dir" ]; then
+  git_dir="$(cd "$git_dir" && pwd -P)"
+  git_common_dir="$(cd "$git_common_dir" && pwd -P)"
+fi
+
+if [ -n "$git_dir" ] && [ "$git_dir" != "$git_common_dir" ]; then
+  echo "==> Skipping pre-commit hook installation in git worktree (shared hooks dir)."
 else
-  pre-commit install
+  echo "==> Installing pre-commit hooks..."
+  if command -v uv >/dev/null 2>&1; then
+    uv run --no-project pre-commit install
+  else
+    pre-commit install
+  fi
 fi
 
 echo "==> System is ready to go!"
