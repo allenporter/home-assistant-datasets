@@ -2,6 +2,7 @@
 
 import enum
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Type, TypeVar
 
@@ -45,6 +46,12 @@ def _default_decoder(stream: Any) -> Any:
     return yaml.load(stream, Loader=FastSafeLoader)
 
 
+@lru_cache(maxsize=None)
+def _get_yaml_decoder(shape_type: Any) -> YAMLDecoder[Any]:
+    """Return a cached Mashumaro YAMLDecoder for the given shape type."""
+    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
+
+
 def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
     """Decode a YAML document using the custom tag constructors.
 
@@ -52,7 +59,7 @@ def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
     but accepts a stream rather than content string in order to implement
     custom tags based on the current filename.
     """
-    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder).decode(stream)  # type: ignore[no-any-return]
+    return _get_yaml_decoder(shape_type).decode(stream)  # type: ignore[no-any-return]
 
 
 def _include_file(loader: yaml.SafeLoader, node: yaml.nodes.ScalarNode) -> Path:
@@ -111,15 +118,19 @@ def _get_secret_constructor(
         return None
 
 
-class PrettySafeDumper(yaml.SafeDumper):
+_DEFAULT_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+
+
+class PrettySafeDumper(_DEFAULT_DUMPER):
     """Safe YAML dumper with literal block strings, StrEnum, and plain dict mapping."""
 
 
 def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
     """Represent multiline strings using literal block style."""
-    if "\n" in data:
-        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
-    return dumper.represent_scalar("tag:yaml.org,2002:str", data)
+    value = str(data)
+    if "\n" in value:
+        return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|")
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value)
 
 
 PrettySafeDumper.add_representer(str, _represent_str)

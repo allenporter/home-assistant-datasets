@@ -41,6 +41,7 @@ entities:
 
 TEST_FILE_CONTENTS_FORMAT = f"""
 from collections.abc import Generator
+import asyncio
 import datetime
 
 import pytest
@@ -72,7 +73,8 @@ def restore_tz() -> Generator[None, None, None]:
     dt_util.set_default_time_zone(datetime.UTC)
 
 
-def test_success(hass: HomeAssistant, synthetic_home_config_entry: ConfigEntry) -> None:
+async def test_success(hass: HomeAssistant, synthetic_home_config_entry: ConfigEntry) -> None:
+    assert not asyncio.get_running_loop().get_debug()
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 
     state = hass.states.get("light.kitchen_light")

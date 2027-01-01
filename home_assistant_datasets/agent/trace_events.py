@@ -12,7 +12,10 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.components.conversation import trace
+# Values from homeassistant.components.conversation.trace.ConversationTraceEventType,
+# kept as plain strings so trace parsing and eval/metrics do not import homeassistant.
+AGENT_DETAIL_EVENT_TYPE = "agent_detail"
+TOOL_CALL_EVENT_TYPES = ("tool_call", "llm_tool_call")
 
 __all__ = [
     "TokenStats",
@@ -96,7 +99,7 @@ def find_token_stats(
     stats_data = list(
         stats
         for event in trace_events
-        if event["event_type"] == trace.ConversationTraceEventType.AGENT_DETAIL
+        if event["event_type"] == AGENT_DETAIL_EVENT_TYPE
         and (stats := event["data"].get("stats")) is not None
     )
     if not stats_data:
@@ -121,9 +124,7 @@ def find_llm_call(trace_events: list[dict[str, Any]]) -> dict[str, Any] | None:
         iter(
             event
             for event in trace_events
-            if event["event_type"]
-            # type: ignore[attr-defined]
-            in (trace.ConversationTraceEventType.TOOL_CALL, "llm_tool_call")
+            if event["event_type"] in TOOL_CALL_EVENT_TYPES
         ),
         None,
     )

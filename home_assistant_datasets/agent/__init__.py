@@ -7,8 +7,14 @@ and retries.
 This module is primarily used during data collection / scraping.
 """
 
-from . import rate_limit, retryable, service_call, timing, trace_events
-from .agent import ConversationAgent
+from __future__ import annotations
+
+import importlib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from . import rate_limit, retryable, service_call, timing, trace_events
+    from .agent import ConversationAgent
 
 __all__ = [
     "ConversationAgent",
@@ -20,6 +26,21 @@ __all__ = [
     "timing",
 ]
 
+_LAZY_SUBMODULES = frozenset(
+    {"rate_limit", "retryable", "service_call", "timing", "trace_events"}
+)
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import submodules to avoid pulling in Home Assistant for trace_events."""
+    if name == "ConversationAgent":
+        from .agent import ConversationAgent
+
+        return ConversationAgent
+    if name in _LAZY_SUBMODULES:
+        return importlib.import_module(f"{__name__}.{name}")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 def create_default_agent(
     conversation_agent_id: str, rpm: int | None = None
@@ -28,6 +49,8 @@ def create_default_agent(
 
     Note that this should be long lived in order for rate limiting to be effective.
     """
+    from . import rate_limit, retryable, service_call, timing
+
     agent = service_call.create_agent(conversation_agent_id)
     agent = timing.timed_agent(agent)
     if rpm:

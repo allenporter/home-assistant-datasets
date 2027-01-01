@@ -30,7 +30,7 @@ from home_assistant_datasets.scrape import (
     ScrapeConfig,
     write_scrape_context,
 )
-from home_assistant_datasets.yaml_loaders import yaml_dump
+from home_assistant_datasets.yaml_loaders import FastSafeLoader, yaml_dump
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -173,7 +173,9 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
 
     # Find the fixtures for this directory. States will be overridden below.
     synthetic_home_config = fixture_path.read_text()
-    synthetic_home_yaml = yaml.safe_load(synthetic_home_config)
+    if not eval_task.action.setup:
+        return synthetic_home_config
+    synthetic_home_yaml = yaml.load(synthetic_home_config, Loader=FastSafeLoader)
 
     # Override any state data
     entities = synthetic_home_yaml.get("entities", [])

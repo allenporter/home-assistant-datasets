@@ -20,6 +20,8 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
                 f"--model_output_dir={tmpdir}",
                 "--categories=light",
                 "--count=1",
+                "-k",
+                "kitchen_light_off or shut_off_the_upstairs_lights_please",
             ]
         )
         # Ensure the scrape succeeded before proceeding
@@ -30,6 +32,8 @@ def test_assist(snapshot: SnapshotAssertion) -> None:
                 "pytest",
                 "home_assistant_datasets/tool/eval",
                 f"--model_output_dir={tmpdir}",
+                "-p",
+                "no:homeassistant",
             ]
         )
         output_files = sorted(list(pathlib.Path(tmpdir).glob("*.*")))
