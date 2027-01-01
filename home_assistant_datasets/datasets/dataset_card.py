@@ -11,10 +11,17 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 from home_assistant_datasets.yaml_loaders import yaml_decode
 
 __all__ = [
+    "DEFAULT_EVAL_PATH",
+    "OBSERVE_STATE_ENTITY",
+    "OBSERVE_STATE_NONE",
     "DatasetCard",
     "read_dataset_cards",
     "read_dataset_card",
 ]
+
+DEFAULT_EVAL_PATH = "home_assistant_datasets/tool/eval"
+OBSERVE_STATE_ENTITY = "entity_state"
+OBSERVE_STATE_NONE = "none"
 
 DATASET_CARD_FILE = "dataset_card.yaml"
 DATASET_TASK_IGNORE_FILES = {
@@ -56,6 +63,12 @@ class DatasetCard(DataClassYAMLMixin):
     system_prompt: str | None = field(default=None)
     """Optional system prompt override for models evaluated on this dataset."""
 
+    observe_state: str = field(default=OBSERVE_STATE_ENTITY)
+    """State observer mode during collection ('entity_state' or 'none')."""
+
+    eval_path: str = field(default=DEFAULT_EVAL_PATH)
+    """Pytest path for evaluating scraped outputs."""
+
     @property
     def dataset_path(self) -> pathlib.Path:
         """Path to use for reading dataset files."""
@@ -83,6 +96,7 @@ class DatasetCard(DataClassYAMLMixin):
         # code_generation_options = [TO_DICT_ADD_OMIT_NONE_FLAG]
         sort_keys = True
         omit_none = True
+        omit_default = True
 
 
 @lru_cache

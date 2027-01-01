@@ -119,8 +119,7 @@ def create_scrape_context(scrape_config: ScrapeConfig) -> ScrapeContext:
 def write_scrape_context(scrape_config: ScrapeConfig) -> None:
     """Write scrape context to the configured output path."""
     scrape_context = create_scrape_context(scrape_config)
-    scrape_config.scrape_output_path.parent.mkdir(exist_ok=True)
-    scrape_config.scrape_output_path.mkdir(exist_ok=True)
+    scrape_config.scrape_output_path.mkdir(parents=True, exist_ok=True)
     output = scrape_config.scrape_output_path / SCRAPE_CONTEXT_FILE
     output.write_text(yaml.dump(scrape_context, sort_keys=False, explicit_start=True))
 

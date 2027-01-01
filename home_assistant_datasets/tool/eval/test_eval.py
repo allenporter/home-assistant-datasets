@@ -58,7 +58,7 @@ def test_expect_llm_tool_call_name(model_output: ModelOutput) -> None:
     if not (expect_tool_call := model_output.task.get("expect_tool_call")):
         pytest.skip()
 
-    llm_call = find_llm_call(model_output.context.get("conversation_trace", {}))
+    llm_call = find_llm_call(model_output.context.get("conversation_trace", []))
     assert llm_call, "Expected LLM call but none found"
     assert expect_tool_call["tool_name"] == llm_call.get("tool_name")
 
@@ -71,6 +71,6 @@ def test_expect_llm_tool_call_args(model_output: ModelOutput) -> None:
     if not (tool_args := expect_tool_call.get("tool_args")):
         pytest.skip()
 
-    llm_call = find_llm_call(model_output.context.get("conversation_trace", {}))
+    llm_call = find_llm_call(model_output.context.get("conversation_trace", []))
     assert llm_call, "Expected LLM call but none found"
     assert tool_args == llm_call.get("tool_args")
