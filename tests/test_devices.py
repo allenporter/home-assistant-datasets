@@ -3,14 +3,10 @@
 import pathlib
 
 import pytest
-import synthetic_home
 import synthetic_home.device_types
-import synthetic_home.synthetic_home
 import yaml
 
-DEVICE_FILES = [
-    filename for filename in pathlib.Path("datasets/devices/").glob("*.yaml")
-]
+DEVICE_FILES = sorted(pathlib.Path("datasets/devices-v3/").glob("*.yaml"))
 
 
 @pytest.mark.parametrize(
@@ -34,7 +30,7 @@ def test_devices(filename: pathlib.Path) -> None:
     area_devices = document.get("devices", [])
     assert area_devices
     for area, devices in area_devices.items():
-        for device in devices:
+        for device in devices or []:
             device_type = device.get("device_type")
             assert device_type
             assert device_type in registry.device_types

@@ -5,7 +5,10 @@ import pathlib
 import pytest
 import yaml
 
-AREA_FILES = [filename for filename in pathlib.Path("datasets/areas/").glob("*.yaml")]
+AREA_FILES = [
+    *sorted(pathlib.Path("datasets/areas/").glob("*.yaml")),
+    *sorted(pathlib.Path("datasets/areas-v2/").glob("*.yaml")),
+]
 
 
 @pytest.mark.parametrize(
