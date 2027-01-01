@@ -132,3 +132,92 @@ def test_verify_report_output_files(
     assert [
         (report_file.name, report_file.read_text()) for report_file in report_files
     ] == snapshot
+
+
+def test_setup_failure_recorded_in_metrics(
+    pytester: pytest.Pytester, tmpdir: str
+) -> None:
+    """Verify fixture setup failures on marked eval tests are recorded as failures."""
+    pytester.makepyfile(
+        test_setup_failure="""
+import pytest
+
+
+@pytest.fixture
+def broken_fixture() -> None:
+    raise RuntimeError("fixture setup boom")
+
+
+@pytest.mark.eval_model_outputs
+def test_passing() -> None:
+    assert True
+
+
+@pytest.mark.eval_model_outputs
+def test_broken_setup(broken_fixture: None) -> None:
+    assert True
+"""
+    )
+    pytester.makeini(PYTEST_INI)
+
+    model_output_path = pathlib.Path(tmpdir)
+    (model_output_path / "model-1").mkdir()
+    (model_output_path / "model-1" / "model-1-output.yaml").write_text(
+        MODEL_OUTPUT_YAML
+    )
+
+    pytester.plugins.extend(PLUGINS)
+    pytester.runpytest_subprocess(
+        "--model_output_dir",
+        tmpdir,
+        "-p",
+        "no:homeassistant",
+    )
+
+    reports_yaml = (model_output_path / "reports.yaml").read_text()
+    assert "good: 1" in reports_yaml
+    assert "total: 2" in reports_yaml
+    assert "good_percent: 50.0%" in reports_yaml
+
+    report_csv = (model_output_path / "report.csv").read_text()
+    assert "RuntimeError: fixture setup boom" in report_csv
+
+
+def test_unmarked_tests_coexist_with_eval_tests(
+    pytester: pytest.Pytester, tmpdir: str
+) -> None:
+    """Verify unmarked tests in the same module pass without polluting eval metrics."""
+    pytester.makepyfile(
+        test_mixed="""
+import pytest
+
+
+def test_unmarked_helper() -> None:
+    assert True
+
+
+@pytest.mark.eval_model_outputs
+def test_marked_eval() -> None:
+    assert True
+"""
+    )
+    pytester.makeini(PYTEST_INI)
+
+    model_output_path = pathlib.Path(tmpdir)
+    (model_output_path / "model-1").mkdir()
+    (model_output_path / "model-1" / "model-1-output.yaml").write_text(
+        MODEL_OUTPUT_YAML
+    )
+
+    pytester.plugins.extend(PLUGINS)
+    result = pytester.runpytest_subprocess(
+        "--model_output_dir",
+        tmpdir,
+        "-p",
+        "no:homeassistant",
+    )
+    assert result.ret == 0
+
+    reports_yaml = (model_output_path / "reports.yaml").read_text()
+    assert "good: 1" in reports_yaml
+    assert "total: 1" in reports_yaml
