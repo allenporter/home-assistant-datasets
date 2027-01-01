@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 _TOOL_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_DATASETS_DIR = pathlib.Path("datasets")
 DEFAULT_REPORTS_DIR = pathlib.Path("reports")
-COLLECT_TEST_PATH = str(_TOOL_DIR / "collect")
+COLLECT_TEST_PATH = (_TOOL_DIR / "collect").as_posix()
 ALL_DATASETS = "all"
 FAILURE_LOG_TAIL_LINES = 20
 
@@ -78,13 +78,13 @@ def default_output_dir(dataset_card: DatasetCard) -> pathlib.Path:
 
 def resolve_eval_path(eval_path: str, dataset_path: pathlib.Path | None = None) -> str:
     """Resolve an eval path relative to the package or dataset directory."""
-    if eval_path == DEFAULT_EVAL_PATH:
-        return str(_TOOL_DIR / "eval")
     candidate = pathlib.Path(eval_path)
+    if candidate.as_posix() == DEFAULT_EVAL_PATH:
+        return (_TOOL_DIR / "eval").as_posix()
     if not candidate.is_absolute() and dataset_path is not None:
         dataset_relative = dataset_path / candidate
         if dataset_relative.exists():
-            return str(dataset_relative)
+            return dataset_relative.as_posix()
     return eval_path
 
 
