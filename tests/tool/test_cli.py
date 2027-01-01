@@ -153,6 +153,8 @@ def test_eval_build_tasks_dispatches_per_dataset_card() -> None:
     assert by_name["assist-mini"].command[-2] == expected_eval
     assert by_name["questions"].command[-2] == expected_eval
     assert by_name["automations"].command[-2] == "datasets/automations"
+    assert by_name["assist"].command[-4:-2] == ["-p", "no:homeassistant"]
+    assert "no:homeassistant" not in by_name["automations"].command
 
 
 def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> None:
@@ -174,6 +176,16 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
     tasks = eval_cmd.build_tasks(args)
     assert len(tasks) == 1
     assert tasks[0].command[-2] == "datasets/automations"
+    assert "no:homeassistant" not in tasks[0].command
+
+    empty_dir = tmp_path / "default_eval"
+    empty_dir.mkdir()
+    default_tasks = eval_cmd.build_tasks(
+        cli.get_arguments(["eval", f"--model-output-dir={empty_dir}"])
+    )
+    assert len(default_tasks) == 1
+    assert default_tasks[0].command[-2] == runner.resolve_eval_path(DEFAULT_EVAL_PATH)
+    assert default_tasks[0].command[-4:-2] == ["-p", "no:homeassistant"]
 
 
 def test_eval_missing_dirs_behavior(tmp_path: pathlib.Path) -> None:

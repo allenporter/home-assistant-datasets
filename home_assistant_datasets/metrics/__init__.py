@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from home_assistant_datasets.agent.trace_events import TokenStats
+from . import trace_events
+from .trace_events import TokenStats
 
 __all__ = [
     "ScrapeRecord",
@@ -14,6 +15,7 @@ __all__ = [
     "report_suite",
     "accuracy",
     "token_stats",
+    "trace_events",
     "report_csv",
 ]
 

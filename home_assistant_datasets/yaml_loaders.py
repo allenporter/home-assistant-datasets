@@ -2,6 +2,7 @@
 
 import enum
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Type, TypeVar
 
@@ -40,9 +41,20 @@ class FastSafeLoader(_DEFAULT_LOADER):
         super().__init__(stream)
 
 
+def yaml_safe_load(stream: Any) -> Any:
+    """Load a YAML document using the fastest safe loader without custom tags."""
+    return yaml.load(stream, Loader=_DEFAULT_LOADER)
+
+
 def _default_decoder(stream: Any) -> Any:
     """Decode a YAML document using the custom tag constructors."""
     return yaml.load(stream, Loader=FastSafeLoader)
+
+
+@lru_cache(maxsize=None)
+def _get_yaml_decoder(shape_type: Any) -> YAMLDecoder[Any]:
+    """Return a cached Mashumaro YAMLDecoder for the given shape type."""
+    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
 
 
 def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
@@ -52,7 +64,11 @@ def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
     but accepts a stream rather than content string in order to implement
     custom tags based on the current filename.
     """
-    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder).decode(stream)  # type: ignore[no-any-return]
+    try:
+        decoder = _get_yaml_decoder(shape_type)
+    except TypeError:
+        decoder = YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
+    return decoder.decode(stream)  # type: ignore[no-any-return]
 
 
 def _include_file(loader: yaml.SafeLoader, node: yaml.nodes.ScalarNode) -> Path:

@@ -40,7 +40,7 @@ TEST_FILE_CONTENTS_FORMAT = """
 
     import pytest
 
-    from home_assistant_datasets.agent.trace_events import TokenStats
+    from home_assistant_datasets.metrics.trace_events import TokenStats
     from home_assistant_datasets.metrics.report import ScrapeRecord
 
     @pytest.mark.eval_model_outputs
@@ -123,6 +123,8 @@ def test_verify_report_output_files(
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
 
     # Parse the output lines for "Generated eval report" filenames
@@ -172,6 +174,8 @@ def test_broken_setup(broken_fixture: None) -> None:
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
 
     reports_yaml = (model_output_path / "reports.yaml").read_text()
@@ -215,6 +219,8 @@ def test_marked_eval() -> None:
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
     assert result.ret == 0
 

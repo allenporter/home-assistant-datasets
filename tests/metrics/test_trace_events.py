@@ -1,11 +1,16 @@
 """Tests for the trace_events module."""
 
 import dataclasses
+import subprocess
+import sys
 from unittest.mock import patch
 
+from homeassistant.components.conversation import trace
 from syrupy import SnapshotAssertion
 
-from home_assistant_datasets.agent.trace_events import (
+from home_assistant_datasets.metrics.trace_events import (
+    AGENT_DETAIL_EVENT_TYPE,
+    TOOL_CALL_EVENT_TYPES,
     TokenStats,
     TokenStatsBank,
     token_stats_from_context,
@@ -71,8 +76,36 @@ def test_token_stats_bank_zero_input_tokens() -> None:
 def test_token_stats_from_context_missing_trace() -> None:
     """Missing conversation_trace defaults cleanly to an empty list."""
     with patch(
-        "home_assistant_datasets.agent.trace_events.find_token_stats",
+        "home_assistant_datasets.metrics.trace_events.find_token_stats",
         return_value=None,
     ) as mock_find:
         assert token_stats_from_context({}) is None
     mock_find.assert_called_once_with([], duration_ms=0)
+
+
+def test_trace_event_type_constants_match_homeassistant() -> None:
+    """Plain-string trace event constants stay in sync with Home Assistant."""
+    assert AGENT_DETAIL_EVENT_TYPE == trace.ConversationTraceEventType.AGENT_DETAIL
+    assert trace.ConversationTraceEventType.TOOL_CALL in TOOL_CALL_EVENT_TYPES
+
+
+def test_pytest_metrics_does_not_import_homeassistant_or_agent() -> None:
+    """Importing metrics and pytest_metrics must not pull in Home Assistant or agent."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, home_assistant_datasets.plugins.pytest_metrics; "
+                "bad = [m for m in sys.modules if m == 'homeassistant' "
+                "or m.startswith('homeassistant.') "
+                "or m == 'home_assistant_datasets.agent' "
+                "or m.startswith('home_assistant_datasets.agent.')]; "
+                "assert not bad, bad"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

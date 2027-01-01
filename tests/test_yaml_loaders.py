@@ -1,7 +1,10 @@
 """Tests for scoped YAML serialization via yaml_dump."""
 
 import enum
+from dataclasses import dataclass
+from typing import Annotated
 
+import pytest
 import yaml
 import yaml.emitter
 
@@ -72,3 +75,35 @@ def test_yaml_dump_serializes_dict_subclasses_as_plain_mappings() -> None:
 
     assert output == "---\nresult:\n  speech: ok\n"
     assert yaml.safe_load(output) == {"result": {"speech": "ok"}}
+
+
+def test_yaml_dump_preserves_multiline_emoji_block_style() -> None:
+    """yaml_dump keeps non-BMP Unicode emojis readable in literal block strings."""
+    output = yaml_loaders.yaml_dump({"msg": "Hello 💡\nLine 2 🎉\n"})
+
+    assert output == "---\nmsg: |\n  Hello 💡\n  Line 2 🎉\n"
+    assert yaml_loaders.yaml_safe_load(output) == {"msg": "Hello 💡\nLine 2 🎉\n"}
+
+
+def test_yaml_safe_load_rejects_custom_tags() -> None:
+    """yaml_safe_load uses CSafeLoader/SafeLoader without enabling !include or !secret."""
+    assert yaml_loaders.yaml_safe_load("a: 1\nb: [2, 3]\n") == {"a": 1, "b": [2, 3]}
+    for tagged in ("secret: !secret api_key\n", "text: !include_text /etc/hosts\n"):
+        with pytest.raises(yaml.constructor.ConstructorError):
+            yaml_loaders.yaml_safe_load(tagged)
+
+
+@dataclass
+class _Item:
+    name: str
+
+
+def test_yaml_decode_caches_hashable_and_handles_unhashable_types() -> None:
+    """yaml_decode reuses cached decoders and falls back cleanly on unhashable types."""
+    assert yaml_loaders.yaml_decode("name: first\n", _Item) == _Item(name="first")
+    assert yaml_loaders.yaml_decode("name: second\n", _Item) == _Item(name="second")
+
+    unhashable_type = Annotated[_Item, {"meta": "unhashable"}]
+    assert yaml_loaders.yaml_decode("name: annotated\n", unhashable_type) == _Item(
+        name="annotated"
+    )

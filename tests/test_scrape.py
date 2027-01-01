@@ -5,6 +5,9 @@ import pathlib
 import sys
 from unittest.mock import patch
 
+import pytest
+import yaml
+
 from home_assistant_datasets.scrape import (
     SCRAPE_CONTEXT_FILE,
     ScrapeConfig,
@@ -60,3 +63,11 @@ def test_read_legacy_scrape_context_with_yaml_datetime() -> None:
         "--models=gemini-1.5-flash",
         "--count=1",
     ]
+
+
+def test_read_scrape_context_rejects_custom_yaml_tags(tmp_path: pathlib.Path) -> None:
+    """read_scrape_context uses tag-free safe loading and rejects !include/!secret."""
+    context_file = tmp_path / SCRAPE_CONTEXT_FILE
+    context_file.write_text("notes: !secret api_key\n")
+    with pytest.raises(yaml.constructor.ConstructorError):
+        read_scrape_context(context_file)

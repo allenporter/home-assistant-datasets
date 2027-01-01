@@ -2,10 +2,10 @@
 
 import io
 
-from home_assistant_datasets.agent.trace_events import TokenStatsBank
 from home_assistant_datasets.yaml_loaders import yaml_dump
 
 from .report import ScrapeRecord, ScrapeRecordWriter
+from .trace_events import TokenStatsBank
 
 __all__ = [
     "ModelTokenStats",

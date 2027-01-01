@@ -7,13 +7,12 @@ and retries.
 This module is primarily used during data collection / scraping.
 """
 
-from . import rate_limit, retryable, service_call, timing, trace_events
+from . import rate_limit, retryable, service_call, timing
 from .agent import ConversationAgent
 
 __all__ = [
     "ConversationAgent",
     "create_default_agent",
-    "trace_events",
     "service_call",
     "rate_limit",
     "retryable",
