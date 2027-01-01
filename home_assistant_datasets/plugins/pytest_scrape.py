@@ -173,8 +173,6 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
 
     # Find the fixtures for this directory. States will be overridden below.
     synthetic_home_config = fixture_path.read_text()
-    if not eval_task.action.setup:
-        return synthetic_home_config
     synthetic_home_yaml = yaml.load(synthetic_home_config, Loader=FastSafeLoader)
 
     # Override any state data

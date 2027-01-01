@@ -134,13 +134,7 @@ async def mock_synthetic_home(
             device_registry as dr,
         )
 
-        parsed_home = getattr(config_entry, "runtime_data", None)
-        inv_obj = (
-            parsed_home.parsed_inventory
-            if parsed_home is not None
-            and getattr(parsed_home, "parsed_inventory", None) is not None
-            else inv.decode_inventory(synthetic_home_yaml)
-        )
+        inv_obj = inv.decode_inventory(synthetic_home_yaml)
 
         area_reg = ar.async_get(hass)
         areas = (
@@ -191,20 +185,14 @@ def validate_entities(
         return
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 
-    parsed_home = getattr(synthetic_home_config_entry, "runtime_data", None)
-    if parsed_home is not None and hasattr(parsed_home, "entities"):
-        entity_ids = [entity.entity_id for entity in parsed_home.entities]
-        if not entity_ids:
-            raise ValueError("No entities were specified in the inventory file")
-    else:
-        inventory = yaml.load(synthetic_home_yaml, Loader=FastSafeLoader)
-        assert inventory
-        if not (entities := inventory.get("entities")):
-            raise ValueError(
-                f"No entities were specified in the inventory file: {inventory.keys()}"
-            )
-        entity_ids = [entity["id"] for entity in entities]
-    for entity_id in entity_ids:
+    inventory = yaml.load(synthetic_home_yaml, Loader=FastSafeLoader)
+    assert inventory
+    if not (entities := inventory.get("entities")):
+        raise ValueError(
+            f"No entities were specified in the inventory file: {inventory.keys()}"
+        )
+    for entity in entities:
+        entity_id = entity["id"]
         state = hass.states.get(entity_id)
         assert state, f"Entity id not created {entity_id}"
         assert state.state != "unavailable"
