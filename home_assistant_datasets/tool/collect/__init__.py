@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import pathlib
 
+from home_assistant_datasets.models import read_model
 from home_assistant_datasets.tool.runner import (
     ALL_DATASETS,
     COLLECT_TEST_PATH,
@@ -66,19 +67,36 @@ def create_arguments(parser: argparse.ArgumentParser) -> None:
         "--count",
         type=int,
         default=None,
-        help="Override the repeat count from dataset_card.yaml.",
+        help="Override the repeat count from dataset_card.yaml (must be >= 1).",
     )
     parser.add_argument(
         "--sample",
         type=int,
         default=None,
-        help="Randomly sample N tasks from the dataset.",
+        help="Randomly sample N tasks from the dataset (must be >= 1).",
     )
     add_runner_args(parser)
 
 
+def _validate_models(models_arg: str) -> str:
+    """Validate comma-separated model IDs against the models registry."""
+    raw_items = models_arg.split(",")
+    model_ids = [item.strip() for item in raw_items]
+    if not model_ids or any(not model_id for model_id in model_ids):
+        raise ValueError(f"Invalid --models value: '{models_arg}'")
+    for model_id in model_ids:
+        read_model(model_id)
+    return ",".join(model_ids)
+
+
 def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
     """Build pytest collect tasks from parsed CLI arguments."""
+    validated_models = _validate_models(args.models)
+    if args.count is not None and args.count < 1:
+        raise ValueError(f"--count must be >= 1, got {args.count}")
+    if args.sample is not None and args.sample < 1:
+        raise ValueError(f"--sample must be >= 1, got {args.sample}")
+
     dataset_cards = resolve_datasets(args.dataset)
     if args.model_output_dir and len(dataset_cards) > 1:
         raise ValueError(
@@ -95,7 +113,7 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
         )
         pytest_args = [
             COLLECT_TEST_PATH,
-            f"--models={args.models}",
+            f"--models={validated_models}",
             f"--dataset={card.dataset_path}",
             f"--model_output_dir={output_dir}",
         ]

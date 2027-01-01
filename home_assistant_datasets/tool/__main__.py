@@ -8,13 +8,14 @@ import types
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import collect, convert, eval, leaderboard
+from . import collect, convert, leaderboard
+from . import eval as eval_cmd
 
 _LOGGER = logging.getLogger(__name__)
 
 SUBCMDS: Mapping[str, types.ModuleType] = {
     "collect": collect,
-    "eval": eval,
+    "eval": eval_cmd,
     "leaderboard": leaderboard,
     "convert": convert,
 }
@@ -69,7 +70,13 @@ def main(argv: list[str] | None = None) -> int:
 
     module = importlib.import_module(module_name, "home_assistant_datasets.tool")
     _LOGGER.debug("Running action %s", module_name)
-    result: int = module.run(args)
+    try:
+        result: int = module.run(args)
+    except ValueError as err:
+        if args.debug:
+            raise
+        print(f"Error: {err}", file=sys.stderr)
+        return 1
     return result
 
 

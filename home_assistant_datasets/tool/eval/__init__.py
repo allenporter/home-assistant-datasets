@@ -13,6 +13,7 @@ import argparse
 import pathlib
 import sys
 
+from home_assistant_datasets.tool.leaderboard.config import REPORT_FILE
 from home_assistant_datasets.tool.runner import (
     ALL_DATASETS,
     PytestTask,
@@ -85,6 +86,7 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
         )
 
     tasks: list[PytestTask] = []
+    skipped: list[tuple[str, pathlib.Path]] = []
     for card in dataset_cards:
         output_dir = (
             pathlib.Path(args.model_output_dir)
@@ -97,6 +99,7 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
                     f"Skipping '{card.name}': output directory does not exist ({output_dir})",
                     file=sys.stderr,
                 )
+                skipped.append((card.name, output_dir))
                 continue
             raise ValueError(f"Model output directory does not exist: {output_dir}")
 
@@ -112,15 +115,45 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
                 output_dir=output_dir,
             )
         )
+
+    if not tasks:
+        missing = ", ".join(f"{name} ({path})" for name, path in skipped)
+        raise ValueError(f"No model output directories found to evaluate: {missing}")
+
     return tasks
+
+
+def _verify_and_print_reports(tasks: list[PytestTask]) -> int:
+    """Verify reports.yaml was generated for each evaluated dataset and print summaries."""
+    missing: list[str] = []
+    for task in tasks:
+        if task.output_dir is None:
+            continue
+        report_file = task.output_dir / REPORT_FILE
+        if not report_file.is_file():
+            missing.append(f"{task.name} ({report_file})")
+            continue
+        print(f"\n==> {task.name} ({report_file})")
+        print(report_file.read_text().rstrip())
+
+    if missing:
+        print(
+            f"Error: eval did not produce {REPORT_FILE} for: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 def run(args: argparse.Namespace) -> int:
     """Execute the eval subcommand."""
     tasks = build_tasks(args)
-    return run_tasks(
+    rc = run_tasks(
         tasks,
         parallel=args.parallel,
         dry_run=args.dry_run,
         accept_exit_codes=EVAL_SUCCESS_EXIT_CODES,
     )
+    if rc != 0 or args.dry_run:
+        return rc
+    return _verify_and_print_reports(tasks)

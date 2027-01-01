@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -56,7 +56,7 @@ def test_collect_build_tasks_single_and_passthrough(tmp_path: pathlib.Path) -> N
             "--sample=5",
             "--",
             "-k",
-            "kitchen",
+            "kitchen or bedroom",
             "-vv",
         ]
     )
@@ -75,9 +75,35 @@ def test_collect_build_tasks_single_and_passthrough(tmp_path: pathlib.Path) -> N
         "--count=2",
         "--sample=5",
         "-k",
-        "kitchen",
+        "kitchen or bedroom",
         "-vv",
     ]
+
+
+def test_collect_rejects_bare_positional_args_without_separator() -> None:
+    """Stray positional args (like forgetting '--dataset=') must fail loudly."""
+    args = cli.get_arguments(["collect", "--models=assistant", "assist"])
+    with pytest.raises(ValueError, match="prefix extra pytest arguments with '--'"):
+        collect_cmd.build_tasks(args)
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "error_match"),
+    [
+        (["--models="], "Invalid --models"),
+        (["--models=assistant,"], "Invalid --models"),
+        (["--models=nonexistent-model-xyz"], "did not contain model_id"),
+        (["--models=assistant", "--count=0"], "--count must be >= 1"),
+        (["--models=assistant", "--sample=0"], "--sample must be >= 1"),
+    ],
+)
+def test_collect_validates_models_count_and_sample(
+    extra_args: list[str], error_match: str
+) -> None:
+    """Collect fails fast on invalid --models, --count, or --sample values."""
+    args = cli.get_arguments(["collect", "--dataset=assist", *extra_args])
+    with pytest.raises(ValueError, match=error_match):
+        collect_cmd.build_tasks(args)
 
 
 def test_collect_build_tasks_all_datasets() -> None:
@@ -142,50 +168,96 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
     assert tasks[0].command[3] == "datasets/automations"
 
 
-def test_eval_skips_missing_dirs_for_all_and_errors_for_single(
-    tmp_path: pathlib.Path,
-) -> None:
-    """Eval skips missing output dirs under --dataset=all, but errors for an explicit single dataset."""
-    missing_args = cli.get_arguments(["eval", "--dataset=assist"])
+def test_eval_missing_dirs_behavior(tmp_path: pathlib.Path) -> None:
+    """Eval errors when all dirs are missing (even with --dataset=all) and skips partial misses."""
+    missing_single = cli.get_arguments(["eval", "--dataset=assist"])
     with patch.object(runner, "DEFAULT_REPORTS_DIR", tmp_path):
         with pytest.raises(ValueError, match="does not exist"):
-            eval_cmd.build_tasks(missing_args)
+            eval_cmd.build_tasks(missing_single)
 
-    all_args = cli.get_arguments(["eval", "--dataset=all"])
+    missing_all = cli.get_arguments(["eval", "--dataset=all"])
     with (
         patch.object(runner, "DEFAULT_REPORTS_DIR", tmp_path),
         patch.object(runner, "get_ha_version", return_value="2026.12.4"),
     ):
+        with pytest.raises(ValueError, match="No model output directories found"):
+            eval_cmd.build_tasks(missing_all)
+
         (tmp_path / "assist" / "2026.12.4").mkdir(parents=True)
-        tasks = eval_cmd.build_tasks(all_args)
+        tasks = eval_cmd.build_tasks(missing_all)
     assert [t.name for t in tasks] == ["assist"]
 
 
-def test_run_tasks_dry_run_and_parallel(capsys: pytest.CaptureFixture[str]) -> None:
-    """run_tasks supports dry-run, sequential, parallel execution, and custom exit codes."""
+def test_eval_verifies_reports_yaml_and_prints_summary(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Eval fails if reports.yaml is missing after pytest exit 1, and prints it when present."""
+    task = runner.PytestTask(name="assist", command=["pytest"], output_dir=tmp_path)
+    assert eval_cmd._verify_and_print_reports([task]) == 1
+    assert "did not produce reports.yaml" in capsys.readouterr().err
+
+    (tmp_path / "reports.yaml").write_text("- model_id: assistant\n  good: 3\n")
+    assert eval_cmd._verify_and_print_reports([task]) == 0
+    out = capsys.readouterr().out
+    assert "model_id: assistant" in out
+
+
+def test_main_prints_clean_error_on_value_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CLI main() catches ValueError and prints a clean error message instead of a traceback."""
+    rc = cli.main(["collect", "--models=nonexistent-model-xyz", "--dataset=assist"])
+    assert rc == 1
+    assert "Error:" in capsys.readouterr().err
+
+
+def test_run_tasks_dry_run_quoting_and_parallel(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """run_tasks properly shell-quotes dry-run commands and surfaces parallel failure logs."""
+    quoted_task = runner.PytestTask(
+        name="assist", command=["pytest", "-k", "kitchen or bedroom"]
+    )
+    assert runner.run_tasks([quoted_task], dry_run=True) == 0
+    assert "'kitchen or bedroom'" in capsys.readouterr().out
+
     tasks = [
-        runner.PytestTask(name="assist", command=["echo", "assist"]),
-        runner.PytestTask(name="questions", command=["echo", "questions"]),
+        runner.PytestTask(name="assist", command=["pytest", "a"]),
+        runner.PytestTask(name="questions", command=["pytest", "q"]),
     ]
 
-    assert runner.run_tasks(tasks, dry_run=True) == 0
-    out = capsys.readouterr().out
-    assert "[dry-run] assist: echo assist" in out
-    assert "[dry-run] questions: echo questions" in out
+    def _fake_popen(cmd: list[str], **kwargs: object) -> MagicMock:
+        stdout = kwargs.get("stdout")
+        if stdout is not None and hasattr(stdout, "write"):
+            stdout.write(b"simulated pytest failure detail\n")  # type: ignore[union-attr]
+        proc = MagicMock()
+        proc.wait.return_value = 1
+        proc.poll.return_value = 1
+        return proc
 
-    # Parallel execution with accepted exit code 1 (normal for eval with failed model tasks)
-    with patch.object(
-        subprocess,
-        "run",
-        side_effect=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1),
-    ):
+    with patch.object(subprocess, "Popen", side_effect=_fake_popen):
         assert (
             runner.run_tasks(
                 tasks, parallel=2, accept_exit_codes=eval_cmd.EVAL_SUCCESS_EXIT_CODES
             )
             == 0
         )
-        # Non-accepted exit code returns 1
         assert (
             runner.run_tasks(tasks, parallel=2, accept_exit_codes=frozenset({0})) == 1
         )
+    err = capsys.readouterr().err
+    assert "simulated pytest failure detail" in err
+
+
+def test_run_tasks_terminates_children_on_keyboard_interrupt() -> None:
+    """KeyboardInterrupt terminates tracked Popen child processes."""
+    mock_proc = MagicMock()
+    mock_proc.poll.return_value = None
+    mock_proc.wait.side_effect = [KeyboardInterrupt, 0]
+
+    task = runner.PytestTask(name="assist", command=["pytest", "a"])
+    with patch.object(subprocess, "Popen", return_value=mock_proc):
+        with pytest.raises(KeyboardInterrupt):
+            runner.run_tasks([task], parallel=1)
+
+    mock_proc.terminate.assert_called_once()

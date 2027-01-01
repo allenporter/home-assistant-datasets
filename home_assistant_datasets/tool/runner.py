@@ -6,9 +6,11 @@ import argparse
 import concurrent.futures
 import logging
 import pathlib
+import shlex
 import subprocess
 import sys
 import tempfile
+import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -29,6 +31,7 @@ DEFAULT_DATASETS_DIR = pathlib.Path("datasets")
 DEFAULT_REPORTS_DIR = pathlib.Path("reports")
 COLLECT_TEST_PATH = "home_assistant_datasets/tool/collect"
 ALL_DATASETS = "all"
+FAILURE_LOG_TAIL_LINES = 20
 
 
 @dataclass(frozen=True)
@@ -90,17 +93,20 @@ def infer_eval_path(output_dir: pathlib.Path) -> str:
             if dataset_path.is_dir():
                 return read_dataset_card(dataset_path).eval_path
         except Exception as err:
-            _LOGGER.debug("Could not infer eval path from %s: %s", context_file, err)
+            _LOGGER.warning("Could not infer eval path from %s: %s", context_file, err)
     return DEFAULT_EVAL_PATH
 
 
 def normalize_pytest_args(pytest_args: list[str] | None) -> list[str]:
-    """Strip an optional leading '--' separator from passthrough pytest args."""
+    """Validate and strip the required leading '--' separator from passthrough args."""
     if not pytest_args:
         return []
-    if pytest_args[0] == "--":
-        return pytest_args[1:]
-    return list(pytest_args)
+    if pytest_args[0] != "--":
+        raise ValueError(
+            f"Unrecognized arguments: {shlex.join(pytest_args)}. "
+            "Pass --dataset=<name> for datasets, or prefix extra pytest arguments with '--'."
+        )
+    return list(pytest_args[1:])
 
 
 def add_runner_args(parser: argparse.ArgumentParser) -> None:
@@ -125,7 +131,7 @@ def add_runner_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "pytest_args",
         nargs=argparse.REMAINDER,
-        help="Additional arguments forwarded to pytest (prefix with '--').",
+        help="Additional arguments forwarded to pytest (must be prefixed with '--').",
     )
 
 
@@ -143,13 +149,80 @@ def build_pytest_command(pytest_args: Iterable[str]) -> list[str]:
     return [sys.executable, "-m", "pytest", *pytest_args]
 
 
-def _run_captured(task: PytestTask, log_dir: pathlib.Path) -> tuple[PytestTask, int]:
-    """Execute a task writing combined output to a per-dataset log file."""
-    safe_name = task.name.replace("/", "_")
-    log_file = log_dir / f"{safe_name}.log"
-    with log_file.open("w") as fd:
-        proc = subprocess.run(task.command, stdout=fd, stderr=subprocess.STDOUT)
-    return task, proc.returncode
+def _terminate_proc(proc: subprocess.Popen[bytes]) -> None:
+    """Terminate a single child process if it is still running."""
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def _terminate_processes(
+    procs: set[subprocess.Popen[bytes]], lock: threading.Lock
+) -> None:
+    """Terminate and reap all tracked child processes on cancellation."""
+    with lock:
+        active = list(procs)
+    for proc in active:
+        if proc.poll() is None:
+            proc.terminate()
+    for proc in active:
+        if proc.poll() is None:
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+def _run_popen(
+    task: PytestTask,
+    procs: set[subprocess.Popen[bytes]],
+    lock: threading.Lock,
+    log_file: pathlib.Path | None = None,
+) -> int:
+    """Run a task via Popen while registering it for interrupt cleanup."""
+    if log_file is None:
+        proc: subprocess.Popen[bytes] = subprocess.Popen(task.command)
+        with lock:
+            procs.add(proc)
+        try:
+            return proc.wait()
+        except BaseException:
+            _terminate_proc(proc)
+            raise
+        finally:
+            with lock:
+                procs.discard(proc)
+
+    with log_file.open("wb") as fd:
+        proc = subprocess.Popen(task.command, stdout=fd, stderr=subprocess.STDOUT)
+        with lock:
+            procs.add(proc)
+        try:
+            return proc.wait()
+        except BaseException:
+            _terminate_proc(proc)
+            raise
+        finally:
+            with lock:
+                procs.discard(proc)
+
+
+def _print_log_tail(log_file: pathlib.Path) -> None:
+    """Print the tail of a failed parallel task's log to stderr."""
+    try:
+        lines = log_file.read_text(errors="replace").splitlines()
+    except OSError:
+        return
+    tail = lines[-FAILURE_LOG_TAIL_LINES:]
+    if tail:
+        print(f"--- Last {len(tail)} lines of {log_file} ---", file=sys.stderr)
+        for line in tail:
+            print(line, file=sys.stderr)
 
 
 def run_tasks(
@@ -165,38 +238,63 @@ def run_tasks(
 
     if dry_run:
         for task in tasks:
-            print(f"[dry-run] {task.name}: {' '.join(task.command)}")
+            print(f"[dry-run] {task.name}: {shlex.join(task.command)}")
         return 0
 
     concurrency = resolve_concurrency(parallel, len(tasks))
-    failures: list[tuple[str, int]] = []
+    failures: list[tuple[str, int, pathlib.Path | None]] = []
+    active_procs: set[subprocess.Popen[bytes]] = set()
+    procs_lock = threading.Lock()
 
     if concurrency == 1:
-        for task in tasks:
-            print(f"==> {task.name}: {' '.join(task.command)}")
-            proc = subprocess.run(task.command)
-            if proc.returncode not in accept_exit_codes:
-                failures.append((task.name, proc.returncode))
+        try:
+            for task in tasks:
+                print(f"==> {task.name}: {shlex.join(task.command)}")
+                rc = _run_popen(task, active_procs, procs_lock)
+                if rc not in accept_exit_codes:
+                    failures.append((task.name, rc, None))
+        except KeyboardInterrupt:
+            _terminate_processes(active_procs, procs_lock)
+            raise
     else:
         log_dir = pathlib.Path(tempfile.mkdtemp(prefix="ha-datasets-"))
         print(
             f"==> Running {len(tasks)} datasets (concurrency={concurrency}, logs={log_dir})"
         )
-        with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-            futures = [pool.submit(_run_captured, task, log_dir) for task in tasks]
-            for future in concurrent.futures.as_completed(futures):
-                task, rc = future.result()
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=concurrency)
+        try:
+            future_map: dict[
+                concurrent.futures.Future[int], tuple[PytestTask, pathlib.Path]
+            ] = {}
+            for task in tasks:
+                log_file = log_dir / f"{task.name.replace('/', '_')}.log"
+                future = pool.submit(
+                    _run_popen, task, active_procs, procs_lock, log_file
+                )
+                future_map[future] = (task, log_file)
+
+            for future in concurrent.futures.as_completed(future_map):
+                task, log_file = future_map[future]
+                rc = future.result()
                 ok = rc in accept_exit_codes
                 status = "OK" if ok else f"FAILED (exit {rc})"
                 print(f"  [{status}] {task.name}")
                 if not ok:
-                    failures.append((task.name, rc))
+                    failures.append((task.name, rc, log_file))
+        except KeyboardInterrupt:
+            _terminate_processes(active_procs, procs_lock)
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
         print(f"==> Logs written to {log_dir}")
 
     if failures:
-        for name, rc in failures:
+        for name, rc, log_file in failures:
             print(
                 f"Error: dataset '{name}' failed with exit code {rc}", file=sys.stderr
             )
+            if log_file is not None:
+                _print_log_tail(log_file)
         return 1
     return 0
