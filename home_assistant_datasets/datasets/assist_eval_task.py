@@ -7,6 +7,7 @@ tasks to evaluate thatexercise that scenario.
 """
 
 import logging
+from collections import Counter
 from collections.abc import Generator
 from dataclasses import dataclass
 
@@ -42,6 +43,9 @@ class EvalTask(DataClassYAMLMixin):
     task_num: int | None = None
     """If running multiple times, the task number under test."""
 
+    case_num: int | None = None
+    """Disambiguate sentences with the same slug within a record."""
+
     @property
     def categories(self) -> list[str]:
         """Labels used for slicing model predictions."""
@@ -53,20 +57,17 @@ class EvalTask(DataClassYAMLMixin):
     def task_id(self) -> str:
         """An identifier that labels this area summary evaluation task."""
         assert self.record_source is not None
-        # Ignore multi-line problem statements
-        text_parts = self.input_text.split("\n")
-        id_parts = [
-            self.record_source.record_id,
-            _make_slug(text_parts[0]),
-        ]
+        id_parts = [self.record_source.record_id, _make_slug(self.input_text)]
+        if self.case_num is not None:
+            id_parts.append(f"case{self.case_num}")
         if self.task_num is not None:
             id_parts.append(str(self.task_num))
         return "-".join(id_parts)
 
 
 def _make_slug(text: str) -> str:
-    """Shorthand slugify command"""
-    return slugify(text, separator="_")
+    """Build the task slug from the first line of the input."""
+    return slugify(text.partition("\n")[0], separator="_")
 
 
 def generate_assist_eval_tasks(
@@ -75,10 +76,18 @@ def generate_assist_eval_tasks(
 ) -> Generator[EvalTask, None, None]:
     """Generate evaluation tasks for the dataset records."""
     assert record.record_source is not None
-    for action in record.tests or ():
+    actions = record.tests or ()
+    slug_counts = Counter(
+        _make_slug(sentence) for action in actions for sentence in action.sentences
+    )
+    seen: Counter[str] = Counter()
+    for action in actions:
         if not action.sentences:
             raise ValueError("No sentences defined for the action")
         for sentence in action.sentences:
+            slug = _make_slug(sentence)
+            seen[slug] += 1
+            case_num = seen[slug] if slug_counts[slug] > 1 else None
             for task_num in range(0, count) if count is not None else [None]:
                 yield EvalTask(
                     record_source=record.record_source,
@@ -86,4 +95,5 @@ def generate_assist_eval_tasks(
                     input_text=sentence,
                     action=action,
                     task_num=task_num,
+                    case_num=case_num,
                 )
