@@ -13,7 +13,7 @@ import datetime
 import logging
 import pathlib
 from collections.abc import Generator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 from mashumaro.config import BaseConfig
@@ -33,6 +33,24 @@ __all__ = [
 ]
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _capture_extra_metadata(cls: type[Any], d: Any) -> Any:
+    """Collect undeclared YAML/dict keys into the ``metadata`` field."""
+    if not isinstance(d, dict):
+        return d
+    known_fields = {f.name for f in fields(cls)}
+    extra = {k: v for k, v in d.items() if k not in known_fields}
+    if not extra:
+        return d
+    result = {k: v for k, v in d.items() if k in known_fields}
+    existing = result.get("metadata")
+    if existing is None:
+        result["metadata"] = extra
+    elif isinstance(existing, dict):
+        # Explicit metadata entries take precedence over undeclared top-level keys.
+        result["metadata"] = {**extra, **existing}
+    return result
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -83,6 +101,18 @@ class Action(DataClassYAMLMixin):
     context_now: datetime.datetime | None = None
     """The current time to use during tests."""
 
+    metadata: dict[str, Any] | None = None
+    """Custom task metadata, including any undeclared keys from the YAML action."""
+
+    @classmethod
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
+        return _capture_extra_metadata(cls, d)
+
+    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
+        if d.get("metadata") == {}:
+            d.pop("metadata", None)
+        return d
+
     class Config(BaseConfig):
         code_generation_options = ["TO_DICT_ADD_OMIT_NONE_FLAG"]
         forbid_extra_keys = False
@@ -118,6 +148,18 @@ class Record(DataClassYAMLMixin):
     Attribute is set at runtime after being loaded.
     """
 
+    metadata: dict[str, Any] | None = None
+    """Custom record metadata, including any undeclared keys from the YAML record."""
+
+    @classmethod
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
+        return _capture_extra_metadata(cls, d)
+
+    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
+        if d.get("metadata") == {}:
+            d.pop("metadata", None)
+        return d
+
     @property
     def categories(self) -> list[str]:
         """Labels used for slicing model predictions."""
@@ -127,6 +169,7 @@ class Record(DataClassYAMLMixin):
 
     class Config(BaseConfig):
         code_generation_options = ["TO_DICT_ADD_OMIT_NONE_FLAG"]
+        forbid_extra_keys = False
         sort_keys = True
         omit_none = True
 

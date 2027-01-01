@@ -9,6 +9,7 @@ tasks to evaluate thatexercise that scenario.
 import logging
 from collections.abc import Generator
 from dataclasses import dataclass
+from typing import Any
 
 from mashumaro.mixins.yaml import DataClassYAMLMixin
 from slugify import slugify
@@ -41,6 +42,17 @@ class EvalTask(DataClassYAMLMixin):
 
     task_num: int | None = None
     """If running multiple times, the task number under test."""
+
+    metadata: dict[str, Any] | None = None
+    """Custom metadata shallow-merged from the record and action.
+
+    Action metadata keys override record metadata keys on conflict.
+    """
+
+    def __post_serialize__(self, d: dict[Any, Any]) -> dict[Any, Any]:
+        if not d.get("metadata"):
+            d.pop("metadata", None)
+        return d
 
     @property
     def categories(self) -> list[str]:
@@ -80,10 +92,15 @@ def generate_assist_eval_tasks(
             raise ValueError("No sentences defined for the action")
         for sentence in action.sentences:
             for task_num in range(0, count) if count is not None else [None]:
+                metadata = {
+                    **(record.metadata or {}),
+                    **(action.metadata or {}),
+                } or None
                 yield EvalTask(
                     record_source=record.record_source,
                     category=record.category,
                     input_text=sentence,
                     action=action,
                     task_num=task_num,
+                    metadata=metadata,
                 )
