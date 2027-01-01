@@ -1,7 +1,7 @@
 """Module for computing eval metrics from pytest.
 
 This plugin requires that evaluation task tests are annotated with `@pytest.mark.eval_model_outputs`.
-The evaluation will run as a pytest test, generate pass or fail reulsts, then
+The evaluation will run as a pytest test, generate pass or fail results, then
 aggregate the results and write them to report files.
 
 The lifecycle of tests and plugin are:
@@ -10,7 +10,7 @@ The lifecycle of tests and plugin are:
   the set of tasks to evaluate.
 - The plugin setup will look at all scrape files in the output directory.
 - The evaluation tasks (tests) are parameterized with each relevant scrape file.
-- The plugin examines a test rules with a success, failure, or skip if not relevant.
+- The plugin examines a test outcome with a success, failure, or skip if not relevant.
 - The plugin report suite will write aggregated metrics to a report file.
 - The plugin report suite will write detailed metrics to a report file.
 
@@ -52,6 +52,7 @@ _LOGGER = logging.getLogger(__name__)
 
 SUITE_STASH_KEY = pytest.StashKey[ReportSuite]()
 SCRAPE_RECORD_STASH_KEY = pytest.StashKey[ScrapeRecord]()
+SEEN_RECORDS_STASH_KEY = pytest.StashKey[set[str]]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -68,7 +69,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     config.addinivalue_line(
         "markers",
-        "eval_model_outputs(task_prefix=None): This test is used to score any model outputs, limited to an optional task prefix.",
+        "eval_model_outputs(task_id=None): This test is used to score model outputs, optionally filtered to a task_id prefix.",
     )
 
     model_output_dir = config.getoption("model_output_dir")
@@ -97,46 +98,60 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
     model_output_dir = metafunc.config.getoption("model_output_dir")
     model_output_path = pathlib.Path(model_output_dir)
-    model_outout_files = model_output_files(
+    output_files = model_output_files(
         model_output_path,
         task_id=task_id,
     )
+    if "model_output_file" not in metafunc.fixturenames:
+        metafunc.fixturenames.append("model_output_file")
     metafunc.parametrize(
         "model_output_file",
-        [pytest.param(str(task)) for task in model_outout_files],
-        ids=[str(task.relative_to(model_output_path)) for task in model_outout_files],
+        [pytest.param(str(task)) for task in output_files],
+        ids=[str(task.relative_to(model_output_path)) for task in output_files],
         scope="module",
     )
 
 
-@pytest.fixture(name="model_output", autouse=True, scope="module")
+@pytest.fixture(name="model_output", scope="module")
 def model_output_fixture(model_output_file: str) -> ModelOutput:
-    """Fixture to read the ScrapeRecord from a ModelOutput file."""
+    """Fixture to read the ModelOutput from a scraped output file."""
     return read_model_output(pathlib.Path(model_output_file))
 
 
-@pytest.fixture(name="scrape_record", autouse=True, scope="module")
+@pytest.fixture(name="scrape_record", scope="module")
 def scrape_record_fixture(model_output: ModelOutput) -> ScrapeRecord:
-    """Fixture to read the ScrapeRecord from a ModelOutput file."""
+    """Fixture to read the ScrapeRecord from a ModelOutput."""
     return scrape_record_from_output(model_output)
 
 
-@pytest.fixture(name="consume_scrape_record", autouse=True, scope="module")
-def consume_scrape_record_fixture(
-    request: FixtureRequest, scrape_record: ScrapeRecord
-) -> Generator[None]:
-    """Fixture to process the scrape record report."""
-    report_suite = request.config.stash[SUITE_STASH_KEY]  # type: ignore[index]
-    report_suite.scrape_record(scrape_record)
+@pytest.fixture(name="consume_scrape_record", autouse=True)
+def consume_scrape_record_fixture(request: FixtureRequest) -> Generator[None]:
+    """Fixture to process the scrape record report for marked eval tests."""
+    if (
+        request.node.get_closest_marker("eval_model_outputs") is None
+        or SUITE_STASH_KEY not in request.config.stash
+    ):
+        yield
+        return
+
+    scrape_record: ScrapeRecord = request.getfixturevalue("scrape_record")
+    report_suite = request.config.stash[SUITE_STASH_KEY]
+    seen_records = request.session.stash.setdefault(SEEN_RECORDS_STASH_KEY, set())
+    if scrape_record.uuid not in seen_records:
+        seen_records.add(scrape_record.uuid)
+        report_suite.scrape_record(scrape_record)
 
     # Hold on to the ScrapeRecord for info needed for computing/grouping the per-task results
     request.session.stash[SCRAPE_RECORD_STASH_KEY] = scrape_record
-    yield
-    del request.session.stash[SCRAPE_RECORD_STASH_KEY]
+    try:
+        yield
+    finally:
+        if SCRAPE_RECORD_STASH_KEY in request.session.stash:
+            del request.session.stash[SCRAPE_RECORD_STASH_KEY]
 
 
 class ReportSuitePlugin:
-    """Class for wriing the summarized eval metric results."""
+    """Class for writing the summarized eval metric results."""
 
     def __init__(self, suite: ReportSuite) -> None:
         """Initialize report."""
@@ -156,14 +171,22 @@ class ReportSuitePlugin:
     def pytest_runtest_makereport(
         self, item: Item, call: CallInfo[None]
     ) -> Generator[None, CollectReport, None]:
-        """Invoked at the end of each test to record the outcome."""
+        """Invoked at the end of each test phase to record the outcome."""
         _LOGGER.debug("pytest_runtest_makereport")
         outcome = yield
         report = outcome.get_result()
-        if report.when != "call":
+        is_eval_result = report.when == "call" or (
+            report.when == "setup" and report.failed
+        )
+        if not is_eval_result:
+            return
+        if item.get_closest_marker("eval_model_outputs") is None:
+            return
+        scrape_record = item.session.stash.get(SCRAPE_RECORD_STASH_KEY, None)
+        if scrape_record is None:
             return
         report.task_result_args = (
-            item.session.stash[SCRAPE_RECORD_STASH_KEY],
+            scrape_record,
             TaskResult(
                 task_name=extract_task_name(item.nodeid),
                 passed=(not report.failed),
@@ -174,14 +197,10 @@ class ReportSuitePlugin:
 
     @pytest.hookimpl(trylast=True)
     def pytest_runtest_logreport(self, report: TestReport) -> None:
-        """Invoked at the completion of a test run."""
+        """Invoked at the completion of a test phase."""
         _LOGGER.debug("pytest_runtest_logreport: %s %s", report.when, report.outcome)
-        if report.when != "call":  # Ignore setup and teardown
-            return
         if (task_result_args := getattr(report, "task_result_args", None)) is None:
-            raise ValueError(
-                "Unable to run eval report with missing 'task_result_args' attribute."
-            )
+            return
         self._suite.task_result(*task_result_args)
 
     @pytest.hookimpl(trylast=True)
