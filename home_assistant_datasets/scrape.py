@@ -18,7 +18,7 @@ from mashumaro.config import BaseConfig
 from mashumaro.mixins.yaml import DataClassYAMLMixin
 from mashumaro.types import SerializationStrategy
 
-from .yaml_loaders import yaml_decode, yaml_dump
+from .yaml_loaders import yaml_dump, yaml_safe_load
 
 __all__ = [
     "ScrapeConfig",
@@ -113,7 +113,7 @@ class ScrapeContext(DataClassYAMLMixin):
 def read_scrape_context(filename: pathlib.Path) -> ScrapeContext:
     """Read the scrape context from a file."""
     with filename.open() as fd:
-        return yaml_decode(fd, ScrapeContext)
+        return ScrapeContext.from_dict(yaml_safe_load(fd))
 
 
 def create_scrape_context(scrape_config: ScrapeConfig) -> ScrapeContext:
