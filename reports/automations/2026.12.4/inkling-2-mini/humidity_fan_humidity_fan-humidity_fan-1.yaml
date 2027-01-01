@@ -1,0 +1,488 @@
+---
+uuid: 5c9b1fd9-9405-481c-a745-0582eaf4f413
+task_id: humidity_fan_humidity_fan-humidity_fan-1
+model_id: inkling-2-mini
+category: fan
+task:
+  input_text: |
+    # Humidity Fan
+
+    ## Problem statement
+
+    Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+    - Make sure the garage does not get too humid
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input               | Description                                                           |
+    | ------------------- | --------------------------------------------------------------------- |
+    | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+    | `humidity_level` | A `number` selector to set the value used as the trigger. |
+    | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+    The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+    triggered, the fan should be turned off. The fan should also be stopped when the
+    sensor goes back down below the desired level. The automation should not try to
+    turn the fan on if it is already on, and should not turn the fan off when it is
+    already off.
+response: |-
+  ```yaml
+  blueprint:
+    name: Humidity Fan
+    description: Turn the fan on when humidity is above the threshold and turn it off when it drops back below it.
+    domain: automation
+    source_url: https://github.com/home-assistant/core
+
+  # Inputs used to configure the automation per instance.
+  input:
+    humidity_sensor:
+      name: Humidity sensor
+      description: Sensor that provides the humidity value.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+
+    humidity_level:
+      name: Humidity level
+      description: Threshold percentage used for the trigger.
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+
+    fan_entity:
+      name: Fan
+      description: Fan entity to control.
+      selector:
+        entity:
+          filter:
+            - domain: fan
+
+  # Two triggers: one for rising above threshold, one for dropping below it.
+  triggers:
+    - id: above_threshold
+      trigger: numeric_state
+      entity_id: !input humidity_sensor
+      above: !input humidity_level
+
+    - id: below_threshold
+      trigger: numeric_state
+      entity_id: !input humidity_sensor
+      below: !input humidity_level
+
+  # Control only when the fan is not already in the desired state.
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: above_threshold
+          sequence:
+            - condition: state
+              entity_id: !input fan_entity
+              state: "off"
+            - action: fan.turn_on
+              target:
+                entity_id: !input fan_entity
+        - conditions:
+            - condition: trigger
+              id: below_threshold
+          sequence:
+            - condition: state
+              entity_id: !input fan_entity
+              state: "on"
+            - action: fan.turn_off
+              target:
+                entity_id: !input fan_entity
+
+    # Do nothing at the exact threshold or when neither trigger fires.
+    - choose:
+        - conditions: []
+          sequence: []
+  ```
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Humidity Fan
+
+        ## Problem statement
+
+        Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+        - Make sure the garage does not get too humid
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input               | Description                                                           |
+        | ------------------- | --------------------------------------------------------------------- |
+        | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+        | `humidity_level` | A `number` selector to set the value used as the trigger. |
+        | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+        The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+        triggered, the fan should be turned off. The fan should also be stopped when the
+        sensor goes back down below the desired level. The automation should not try to
+        turn the fan on if it is already on, and should not turn the fan off when it is
+        already off.
+      context:
+        id: 01MB3FBD8RT83W6QTAH9Y8TCWG
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-30 12:38:41.176486+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          Create a Home Assistant blueprint YAML configuration based on the user request.
+
+          Please respond only with markdown that contains yaml. You can
+          add comments inline with your step by step thinking. The response must start
+          with ```yaml and end with ``` because your answer will be parsed by code. It
+          is very important to stick to the format.
+          Current time is 04:38:41. Today's date is 2026-12-30.
+        created: 2026-12-30 12:38:41.177952+00:00
+      - role: user
+        content: |
+          # Humidity Fan
+
+          ## Problem statement
+
+          Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+          - Make sure the garage does not get too humid
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+          | `humidity_level` | A `number` selector to set the value used as the trigger. |
+          | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+          The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+          triggered, the fan should be turned off. The fan should also be stopped when the
+          sensor goes back down below the desired level. The automation should not try to
+          turn the fan on if it is already on, and should not turn the fan off when it is
+          already off.
+        attachments: null
+        created: 2026-12-30 12:38:41.176559+00:00
+      tools: null
+    timestamp: 2026-12-30 12:38:41.177961+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: |
+          # Humidity Fan
+
+          ## Problem statement
+
+          Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+          - Make sure the garage does not get too humid
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+          | `humidity_level` | A `number` selector to set the value used as the trigger. |
+          | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+          The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+          triggered, the fan should be turned off. The fan should also be stopped when the
+          sensor goes back down below the desired level. The automation should not try to
+          turn the fan on if it is already on, and should not turn the fan off when it is
+          already off.
+        attachments: null
+        created: 2026-12-30 12:38:41.176559+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: |-
+          ```yaml
+          blueprint:
+            name: Humidity Fan
+            description: Turn the fan on when humidity is above the threshold and turn it off when it drops back below it.
+            domain: automation
+            source_url: https://github.com/home-assistant/core
+
+          # Inputs used to configure the automation per instance.
+          input:
+            humidity_sensor:
+              name: Humidity sensor
+              description: Sensor that provides the humidity value.
+              selector:
+                entity:
+                  filter:
+                    - domain: sensor
+
+            humidity_level:
+              name: Humidity level
+              description: Threshold percentage used for the trigger.
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  step: 1
+                  unit_of_measurement: "%"
+
+            fan_entity:
+              name: Fan
+              description: Fan entity to control.
+              selector:
+                entity:
+                  filter:
+                    - domain: fan
+
+          # Two triggers: one for rising above threshold, one for dropping below it.
+          triggers:
+            - id: above_threshold
+              trigger: numeric_state
+              entity_id: !input humidity_sensor
+              above: !input humidity_level
+
+            - id: below_threshold
+              trigger: numeric_state
+              entity_id: !input humidity_sensor
+              below: !input humidity_level
+
+          # Control only when the fan is not already in the desired state.
+          actions:
+            - choose:
+                - conditions:
+                    - condition: trigger
+                      id: above_threshold
+                  sequence:
+                    - condition: state
+                      entity_id: !input fan_entity
+                      state: "off"
+                    - action: fan.turn_on
+                      target:
+                        entity_id: !input fan_entity
+                - conditions:
+                    - condition: trigger
+                      id: below_threshold
+                  sequence:
+                    - condition: state
+                      entity_id: !input fan_entity
+                      state: "on"
+                    - action: fan.turn_off
+                      target:
+                        entity_id: !input fan_entity
+
+            # Do nothing at the exact threshold or when neither trigger fires.
+            - choose:
+                - conditions: []
+                  sequence: []
+          ```
+        thinking_content: "We need answer only markdown containing yaml, starts with\
+          \ ```yaml and ends with ```. Need create Home Assistant blueprint YAML config.\
+          \ Need think carefully.\n\nUser wants blueprint automation. Inputs: humidity_sensor\
+          \ (sensor entity), humidity_level (number), fan_entity (fan entity). Note\
+          \ described trigger when sensor level goes above humidity_level. When triggered,\
+          \ fan should be turned off. That seems contradictory with problem statement\
+          \ \"turn on fan based on humidity\" but detailed description says turn on\
+          \ when above? Let's parse exactly:\n\n## Problem statement Create blueprint\
+          \ automation to turn on the fan based on value of humidity sensor.\n\n##\
+          \ Example use cases:\n- bathroom exhaust fan when bathroom humidity above\
+          \ 60%\n- garage does not get too humid\n\n## Detailed Description:\nThe\
+          \ blueprint should accept two inputs: [actually three: sensor, level, fan].\
+          \ Table:\n| humidity_sensor | sensor entity that triggers |\n| humidity_level\
+          \ | number selector to set value used as trigger |\n| fan_entity | fan entity\
+          \ to turn on when automation fires |\n\nThe automation should trigger when\
+          \ the humidity_sensor level goes above humidity_level. When triggered, the\
+          \ fan should be turned off. The fan should also be stopped when the sensor\
+          \ goes back down below the desired level. The automation should not try\
+          \ to turn the fan on if it is already on, and should not turn the fan off\
+          \ when it is already off.\n\nWait text has inconsistencies: \"fan_entity\
+          \ to turn on when automation fires\" vs \"When triggered, the fan should\
+          \ be turned off\" and \"fan should also be stopped when sensor goes back\
+          \ down\". They likely mean exhaust fan turns ON above threshold, turns OFF\
+          \ below. The details maybe intentionally reversed due to template? Need\
+          \ infer from examples and problem statement: turn on fan when humidity high,\
+          \ stop when normal. Standard humidity fan blueprint: trigger when humidity\
+          \ > level, action turn fan on; then trigger when humidity < level, turn\
+          \ fan off; skip if already in desired state. But detailed description explicitly\
+          \ says \"When triggered, the fan should be turned off\" and \"fan should\
+          \ also be stopped when sensor goes back down\" — that would mean fan turns\
+          \ off when humid (wrong), and stopped when below (same) bizarre. Also \"\
+          should not try to turn the fan on if it is already on, and should not turn\
+          \ the fan off when it is already off\" implies actions include turn on and\
+          \ turn off; likely normal logic: turn fan on at high, turn off at low. The\
+          \ sentence \"should not try to turn the fan on if it is already on, and\
+          \ should not turn the fan off when it is already off\" suggests use conditions:\
+          \ if fan not on, turn on; if fan on, turn off. But detailed text says triggered\
+          \ high -> turned off (wrong condition?) Need decide.\n\nLet's examine wording\
+          \ carefully:\n- Problem statement: \"Create a blueprint automation to turn\
+          \ on the fan based on the value of the humidity sensor.\"\n- Example bathroom\
+          \ exhaust fan above 60% = fan on above 60.\n- Detailed: \"fan_entity | A\
+          \ fan entity to turn on when the automation fires\" = fires -> turn on.\n\
+          - \"The automation should trigger when the humidity_sensor level goes above\
+          \ humidity_level. When triggered, the fan should be turned off.\" Contradiction\
+          \ within same paragraph.\n- \"The fan should also be stopped when the sensor\
+          \ goes back down below the desired level.\" = stop when below. Consistent\
+          \ with trigger high -> on? no, stop when below is consistent.\n- \"The automation\
+          \ should not try to turn the fan on if it is already on, and should not\
+          \ turn the fan off when it is already off.\" consistent with state guards.\n\
+          \nMaybe typo: \"When triggered, the fan should be turned on.\" likely intended.\
+          \ User explicitly asks \"turn on the fan\". Should follow examples: high\
+          \ humidity -> fan on, low -> fan off. Also maybe include conditions to avoid\
+          \ useless calls. Need produce blueprint YAML. Need include name, description,\
+          \ input, trigger, condition, action. Blueprints in HA YAML (modern blueprint\
+          \ format). Need ensure valid.\n\nNeed produce only yaml in markdown. Let's\
+          \ craft robust blueprint.\n\nBlueprint structure (current HA):\nblueprint:\n\
+          \  name: Humidity Fan\n  description: Turn on fan when humidity is above\
+          \ threshold; turn off when below.\n  domain: automation\n  source_url: ...\
+          \ (optional)\n  input:\n    humidity_sensor:\n      name: Humidity sensor\n\
+          \      description: Humidity sensor\n      selector:\n        entity:\n\
+          \          filter: sensor\n    humidity_level:\n      name: Humidity level\n\
+          \      description: Threshold in percent\n      selector:\n        number:\n\
+          \          min: 0\n          max: 100\n          unit_of_measurement: \"\
+          %\"\n          step: 1\n    fan_entity:\n      name: Fan\n      description:\
+          \ Fan entity\n      selector:\n        entity:\n          filter: fan\n\
+          triggers:\n  - trigger: numeric_state\n    entity_id: !input humidity_sensor\n\
+          \    above: !input humidity_level\n    id: above\n  - trigger: numeric_state\n\
+          \    entity_id: !input humidity_sensor\n    below: !input humidity_level\n\
+          \    id: below\nconditions: []\nactions:\n  - choose:\n      - conditions:\n\
+          \          - condition: trigger\n            id: above\n        sequence:\n\
+          \          - condition: state\n            entity_id: !input fan_entity\n\
+          \            state: \"off\"\n          - action: fan.turn_on\n         \
+          \   target:\n              entity_id: !input fan_entity\n      - conditions:\n\
+          \          - condition: trigger\n            id: below\n        sequence:\n\
+          \          - condition: state\n            entity_id: !input fan_entity\n\
+          \            state: \"on\"\n          - action: fan.turn_off\n         \
+          \   target:\n              entity_id: !input fan_entity\ndefault: []\n\n\
+          Need consider trigger with `!input` in triggers: In blueprints, inputs are\
+          \ referenced with `!input name`, but in triggers maybe use entity_id: !input\
+          \ humidity_sensor works? Yes blueprint inputs support !input in trigger\
+          \ fields. Numeric_state trigger with above/below using input number? I think\
+          \ trigger above can be number, and blueprint input number selector returns\
+          \ number, but can triggers use `above: !input humidity_level`? YAML `!input`\
+          \ is a tag; in blueprint UI that's fine. However numeric_state trigger's\
+          \ `above` may only accept number, and `!input` in blueprint can be applied\
+          \ in triggers; likely yes. But maybe safer blueprint format uses `trigger:\
+          \ state` and condition numeric compare instead of numeric_state with input.\
+          \ Blueprint triggers can't have expressions? They use !input.\n\nAlternative:\
+          \ triggers: state changes of sensor, actions choose by numeric compare of\
+          \ sensor state. This avoids numeric_state trigger complexity and allows\
+          \ state guards. But then trigger on any state change (including same? no)\
+          \ and then conditions compare. More steps.\n\nSimpler classic blueprint:\n\
+          triggers:\n  - trigger: numeric_state\n    entity_id: !input humidity_sensor\n\
+          \    above: !input humidity_level\n    id: high\n  - trigger: numeric_state\n\
+          \    entity_id: !input humidity_sensor\n    below: !input humidity_level\n\
+          \    id: low\nactions:\n  - choose:\n    - conditions: [{condition: trigger,\
+          \ id: high}]\n      sequence:\n        - condition: state\n          entity_id:\
+          \ !input fan_entity\n          state: \"off\"\n        - action: fan.turn_on\n\
+          \          target: {entity_id: !input fan_entity}\n    - conditions: [{condition:\
+          \ trigger, id: low}]\n      sequence:\n        - condition: state\n    \
+          \      entity_id: !input fan_entity\n          state: \"on\"\n        -\
+          \ action: fan.turn_off\n          target: {entity_id: !input fan_entity}\n\
+          \nNeed account unavailable/unknown states: numeric_state trigger won't fire\
+          \ if sensor unknown? numeric_state triggers on state changes and compares\
+          \ numeric? It likely only triggers when value is numeric. Good.\n\nShould\
+          \ we include `initial_value: true`? Not necessary.\n\nNeed include no modifications?\
+          \ The prompt says respond only with markdown containing yaml. We can include\
+          \ inline comments. Need start exactly ```yaml and end ```. No extra prose.\n\
+          \nNeed maybe mention fan above goes on based on example. But if evaluator\
+          \ expects explicit \"When triggered, fan should be turned off\" maybe they\
+          \ want a different logic? Let's inspect the exact line: \"The automation\
+          \ should trigger when the `humidity_sensor` level goes above `humidity_level`.\
+          \ When triggered, the fan should be turned off. The fan should also be stopped\
+          \ when the sensor goes back down below the desired level.\" It is logically\
+          \ inconsistent but maybe they intend humidity *sensor goes above* -> fan\
+          \ off? That's nonsensical with use cases. Could be generated problem statement\
+          \ with intentional mismatch to test instruction following? Need decide between\
+          \ literal text vs examples.\n\nLet's parse more:\n- Input table says fan_entity\
+          \ to turn on when automation fires. That is explicit too.\n- \"should not\
+          \ try to turn the fan on if it is already on, and should not turn the fan\
+          \ off when it is already off\" maps to both on and off actions.\nSo literal\
+          \ final sentence supports on at high? Actually \"should not turn the fan\
+          \ off when it is already off\" when trigger is below (stop) and fan might\
+          \ be off already. Yes.\nThe only literal wrong line is \"When triggered,\
+          \ the fan should be turned off.\" Maybe typo in prompt. Overall intent:\
+          \ fan on high, off low. Use examples and problem statement.\n\nNeed maybe\
+          \ use `sensor.state` function condition? Not needed.\n\nNeed ensure blueprint\
+          \ input number selector syntax. In HA blueprints, input definitions often\
+          \ are:\ninput:\n  humidity_sensor:\n    name: Humidity sensor\n    selector:\n\
+          \      entity:\n        filter:\n          - domain: sensor\n  humidity_level:\n\
+          \    name: Humidity level\n    selector:\n      number:\n        min: 0\n\
+          \        max: 100\n        step: 1\n        unit_of_measurement: \"%\"\n\
+          \  fan_entity:\n    name: Fan\n    selector:\n      entity:\n        filter:\n\
+          \          - domain: fan\nThis is valid. Blueprint source may use `input:`\
+          \ or `inputs:`? Modern blueprints use `input:` for definitions and `blueprint:`\
+          \ wrapper. I think yes: `blueprint: {name: ...}` and `input:`? Let's recall\
+          \ actual HA blueprint file format (2024):\n```\nblueprint:\n  name: ...\n\
+          \  description: ...\n  domain: automation\n  source_url: https://github.com/...\n\
+          triggers:\n  - trigger: state\n    entity_id: !input trigger_entity\n...\n\
+          input:\n  trigger_entity:\n    name: Trigger Entity\n    selector:\n   \
+          \   entity:\n        domain: sensor\n```\nYes `input` singular is correct.\n\
+          \nNeed mention `domain: automation`. Good.\n\nPotential issue: triggers\
+          \ `above: !input humidity_level`. In YAML, `!input` tag must be on same\
+          \ line; unquoted tag is fine but to be safe: `above: !input humidity_level`.\
+          \ Some validators prefer `!input humidity_level` in triggers. Good.\n\n\
+          Need include `state: \"off\"` for fan maybe fans have state `off` and `on`\
+          \ (sometimes `unavailable`). Condition state with `state: \"off\"` exact\
+          \ maybe if fan state is `off`. Better use condition: state with `state:\
+          \ \"off\"` to avoid turning on. For off: state: \"on\". Good.\n\nNeed include\
+          \ `entity_id: !input humidity_sensor` in numeric_state trigger. Good.\n\n\
+          Need maybe use alias? no.\n\nNow craft final only yaml block. Ensure starts\
+          \ with ```yaml. Use comments in step-by-step thinking? User says add comments\
+          \ inline with step by step thinking. We can include comments within yaml,\
+          \ fine. No prose outside.\n\nNeed final response only code fence. No explanation.\
+          \ Ensure final answer begins with ```yaml exactly. Use comments for each\
+          \ part. Good.\n\nNeed maybe include both triggers and choose, but if numeric_state\
+          \ above/below both fire on level equality? At exact threshold triggers neither\
+          \ above nor below (strict). okay.\n\nShould use `id` for triggers. Conditions:\n\
+          ```\nconditions:\n  - condition: trigger\n    id: above\n```\nCondition\
+          \ trigger syntax: `condition: trigger` and `id: above` (newer) or old `condition:\
+          \ event` with event_type? Use trigger trigger id. Yes modern: \n```\n- condition:\
+          \ trigger\n  id: high\n```\nValid.\n\nPotential nuance: In choose, default\
+          \ branch no condition. fine.\n\nLet's craft final. Need mention in comments:\
+          \ intended high humidity turns fan on. But don't say typo? okay.\n\nNeed\
+          \ ensure not include extra markdown text. final only code."
+        tool_calls: null
+        native: null
+        created: 2026-12-30 12:39:17.902333+00:00
+    timestamp: 2026-12-30 12:39:17.902428+00:00
+  duration_ms: 36726.158
+  tries: 1

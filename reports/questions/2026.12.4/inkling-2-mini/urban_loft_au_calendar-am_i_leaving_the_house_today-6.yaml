@@ -1,0 +1,349 @@
+---
+uuid: d0924f70-0583-40c6-8e4a-f4dc587aff8b
+task_id: urban_loft_au_calendar-am_i_leaving_the_house_today-6
+model_id: inkling-2-mini
+category:
+- calendar
+- question
+task:
+  input_text: Am I leaving the house today?
+  expect_response:
+  - 'yes'
+  - dinner
+  - school
+  - class
+response: Yes. Today's calendar shows a Chemistry class at 11:00–11:55 and a dinner
+  with Liza at 19:00–20:30 at Peninsula CR Steak & Seafood Grill, so you'll be out
+  of the house at least for the dinner (and likely the class too).
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: Am I leaving the house today?
+      context:
+        id: 01MB2BHD7XC0EDNMMAX9JBSABA
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-30 02:12:49.021366+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Balcony Light
+            domain: light
+            areas: Balcony
+          - names: Bedroom Light
+            domain: light
+            areas: Bedroom
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room
+            domain: light
+            areas: Living Room
+          - names: Motion Sensor
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Motion Sensor Battery
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Motion Sensor Battery
+            domain: sensor
+            areas: Rooftop Terrace
+          - names: Samsung
+            domain: media_player
+            areas: Living Room
+          - names: Smart Plug
+            domain: switch
+            areas: Rooftop Terrace
+          - names: Smart Plug Energy
+            domain: sensor
+            areas: Rooftop Terrace
+          - names: Tasks
+            domain: todo
+          - names: Terrace Light
+            domain: light
+            areas: Rooftop Terrace
+          - names: Weather Service
+            domain: weather
+            areas: Rooftop Terrace
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers. It can still run a command later with intent__schedule_command.
+        created: 2026-12-30 02:12:49.029863+00:00
+      - role: user
+        content: Am I leaving the house today?
+        attachments: null
+        created: 2026-12-30 02:12:49.021439+00:00
+      tools:
+      - name: calendar__get_events
+        description: Get events from a calendar. When asked if something happens,
+          search the whole week. Results are RFC 5545 which means 'end' is exclusive.
+        parameters: '{''calendar'': In([''Personal'']), ''range'': In([''today'',
+          ''week''])}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x79b736868670>, ''domain'': Any(<function
+          string at 0x79b736868670>, [<function string at 0x79b736868670>], msg=None),
+          ''area'': <function string at 0x79b736868670>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b72ae63700>, [<function string at 0x79b736868670>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x79b728dc1b80>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728dc1ae0>, [<function string at 0x79b736868670>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x79b728dc3cf0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x79b736868670>}'
+      - name: intent__schedule_command
+        description: Run a command after a delay. When the delay ends, the command
+          runs on its own, in a new conversation that has no access to this conversation.
+          Before you call this tool, turn the user's request into a complete, standalone
+          command. Replace references such as 'it', 'them', 'there' or 'as we discussed'
+          with the exact devices, areas and values. Do not include the delay in the
+          command.
+        parameters: '{''command'': All(<class ''str''>, <function Strip at 0x79b7387d7ab0>,
+          <probatio.validators.comparison.NonEmpty object at 0x79b7291a0650>, msg=None),
+          Any(''hours'', ''minutes'', ''seconds'', msg=None): All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None)}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728dc2df0>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x79b733e02fb0>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+      - name: media_player__HassMediaUnpause
+        description: Resumes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728f180a0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728f18aa0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPause
+        description: Pauses a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728f1b390>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728f1bbb0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaNext
+        description: Skips a media player to the next item
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728f19c20>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728f190e0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPrevious
+        description: Replays the previous item for a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728f19270>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728f19950>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassSetVolume
+        description: Sets the volume percentage of a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728f1b660>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728a5e300>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.VOLUME_LEVEL:
+          ''volume_level''>: All(Coerce(int, msg=None), Range(min=0, max=100, min_included=True,
+          max_included=True, msg=None), <function async_setup_intents.<locals>.<lambda>
+          at 0x79b71f335a60>, msg=None)}'
+      - name: media_player__HassSetVolumeRelative
+        description: Increases or decreases the volume of a media player
+        parameters: '{''volume_step'': Any(''up'', ''down'', All(Coerce(int, msg=None),
+          Range(min=-100, max=100, min_included=True, max_included=True, msg=None),
+          <function MediaSetVolumeRelativeHandler.<lambda> at 0x79b72ab15170>, msg=None),
+          msg=None), ''name'': <function string at 0x79b736868670>, ''area'': <function
+          string at 0x79b736868670>, ''floor'': <function string at 0x79b736868670>}'
+      - name: media_player__HassMediaPlayerMute
+        description: Mutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728a5d130>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728a5c320>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x79b7289878a0>}'
+      - name: media_player__HassMediaPlayerUnmute
+        description: Unmutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x79b731cff950>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x79b728a5dcc0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x79b728a5e940>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x79b728986ae0>}'
+      - name: todo__get_items
+        description: Query a to-do list to find out what items are on it. Use this
+          to answer questions like 'What's on my task list?' or 'Read my grocery list'.
+          Filters items by status (needs_action, completed, all).
+        parameters: '{''todo_list'': In([''Tasks'']), ''status'': In([''needs_action'',
+          ''completed'', ''all''])}'
+      - name: todo__HassListAddItem
+        description: Add item to a todo list
+        parameters: '{''item'': <function non_empty_string at 0x79b731cff950>, ''name'':
+          <function non_empty_string at 0x79b731cff950>}'
+      - name: todo__HassListCompleteItem
+        description: Complete item on a todo list
+        parameters: '{''item'': <function non_empty_string at 0x79b731cff950>, ''name'':
+          <function non_empty_string at 0x79b731cff950>}'
+      - name: todo__HassListRemoveItem
+        description: Remove one or more items from a todo list
+        parameters: '{''item'': <function non_empty_string at 0x79b731cff950>, ''name'':
+          <function non_empty_string at 0x79b731cff950>}'
+    timestamp: 2026-12-30 02:12:49.029872+00:00
+  - event_type: tool_call
+    data:
+      tool_name: calendar__get_events
+      tool_args:
+        calendar: Personal
+        range: today
+    timestamp: 2026-12-30 02:12:50.568812+00:00
+  - event_type: tool_call
+    data:
+      tool_name: llm__GetDateTime
+      tool_args: {}
+    timestamp: 2026-12-30 02:12:53.153769+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: Am I leaving the house today?
+        attachments: null
+        created: 2026-12-30 02:12:49.021439+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user asks "Am I leaving the house today?" This requires
+          calendar/context. Need check calendar events for today. Use get_events week
+          or today. Since asks today, get today. Also maybe static context no. Use
+          calendar tool.
+        tool_calls:
+        - tool_name: calendar__get_events
+          tool_args:
+            calendar: Personal
+            range: today
+          id: call_3433bb7663d74566a19bf75d
+          external: false
+        native: null
+        created: 2026-12-30 02:12:50.569869+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: call_3433bb7663d74566a19bf75d
+        tool_name: calendar__get_events
+        result:
+          data:
+            events:
+            - start: '2025-04-02T11:00:00+10:00'
+              end: '2025-04-02T11:55:00+10:00'
+              summary: Chemistry class
+              location: None
+            - start: '2025-04-02T19:00:00+10:00'
+              end: '2025-04-02T20:30:00+10:00'
+              summary: Dinner with Liza
+              description: Meet up with Liza, don't forget to bring flowers
+              location: Peninsula CR Steak & Seafood Grill
+          error: false
+        created: 2026-12-30 02:12:50.569883+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: null
+        thinking_content: The user asks "Am I leaving the house today?" Based on calendar,
+          there is dinner with Liza at 19:00 at a restaurant, and chemistry class
+          at 11:00 (maybe home? location None). So likely yes, leaving for dinner.
+          Chemistry class could be elsewhere but location None. Need answer truthfully.
+          Mention calendar shows dinner outside. Need maybe current time? GetDateTime
+          could help but not necessary. However "today" and "Am I leaving the house"
+          might require knowing current time to see if already left/future. We have
+          current date 2025-04-02? Events today. Could use GetDateTime to know if
+          dinner is upcoming. Let's get time.
+        tool_calls:
+        - tool_name: llm__GetDateTime
+          tool_args: {}
+          id: call_30a02bb690584240986b6bb9
+          external: false
+        native: null
+        created: 2026-12-30 02:12:53.154161+00:00
+      - role: tool_result
+        agent_id: conversation.mock_title
+        tool_call_id: call_30a02bb690584240986b6bb9
+        tool_name: llm__GetDateTime
+        result:
+          data:
+            date: '2025-04-02'
+            time: 08:30:00
+            timezone: UTC+10:00
+            weekday: Wednesday
+          error: false
+        created: 2026-12-30 02:12:53.154174+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: Yes. Today's calendar shows a Chemistry class at 11:00–11:55 and
+          a dinner with Liza at 19:00–20:30 at Peninsula CR Steak & Seafood Grill,
+          so you'll be out of the house at least for the dinner (and likely the class
+          too).
+        thinking_content: The user asks "Am I leaving the house today?" Calendar today
+          has a Chemistry class at 11:00-11:55 (school, likely leaving home) and Dinner
+          with Liza at 19:00 at a restaurant — that's leaving the house. So yes, at
+          least for dinner and possibly the class. I should answer based on calendar.
+        tool_calls: null
+        native: null
+        created: 2026-12-30 02:12:55.209567+00:00
+    timestamp: 2026-12-30 02:12:55.209690+00:00
+  duration_ms: 6188.536
+  tries: 1

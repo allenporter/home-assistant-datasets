@@ -1,0 +1,361 @@
+---
+uuid: b0d8a8a3-8691-4de9-b139-9d45f5fa6a29
+task_id: light_on_door_light_on_door-light_on_door-0
+model_id: inkling-2-mini
+category: light
+task:
+  input_text: |
+    # Light on door
+
+    ## Problem statement
+
+    Create an blueprint automation to turn on a light when the door opens.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Turn on the pantry light when the pantry door opens
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input          | Description                                                                     |
+    | -------------- | ------------------------------------------------------------------------------- |
+    | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+    | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+    The automation should trigger when the door opens, and turn the light on. The
+    light should be shut off when the door closes or after a 2 minute timeout.
+response: |-
+  ```yaml
+  blueprint:
+    name: Light on door
+    description: Turn on a light when a door opens, and turn it off when the door closes or after a 2 minute timeout.
+    domain: automation
+    input:
+      # The binary_sensor that represents the door state
+      door_sensor:
+        name: Door sensor
+        description: A binary_sensor that triggers the automation to start.
+        selector:
+          entity:
+            filter:
+              domain: binary_sensor
+      # One or more lights to control
+      light_switch:
+        name: Light switch
+        description: One or more light entity targets to turn on or off when the automation fires.
+        selector:
+          entity:
+            multiple: true
+            filter:
+              domain: light
+
+  name: Light on door
+
+  # Trigger: the door sensor turns on (door opened)
+  triggers:
+    - trigger: state
+      entity_id: !input door_sensor
+      to: "on"
+
+  conditions: []
+
+  actions:
+    # Turn the light(s) on
+    - action: light.turn_on
+      target:
+        entity_id: !input light_switch
+
+    # Wait until either the door closes (sensor goes off) or 2 minutes pass.
+    # If the timeout fires, execution continues to the next action.
+    - wait_for_trigger:
+        - trigger: state
+          entity_id: !input door_sensor
+          to: "off"
+      timeout: "00:02:00"
+
+    # Turn the light(s) off (door closed or 2 minute timeout elapsed)
+    - action: light.turn_off
+      target:
+        entity_id: !input light_switch
+
+  # Keep a single instance: reopening the door restarts the timer
+  mode: single
+  max_exceeded: silent
+  ```
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Light on door
+
+        ## Problem statement
+
+        Create an blueprint automation to turn on a light when the door opens.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Turn on the pantry light when the pantry door opens
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input          | Description                                                                     |
+        | -------------- | ------------------------------------------------------------------------------- |
+        | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+        | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+        The automation should trigger when the door opens, and turn the light on. The
+        light should be shut off when the door closes or after a 2 minute timeout.
+      context:
+        id: 01MB3FJ7ZN7REV2DTXP73EJ4D1
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-30 12:42:25.141864+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          Create a Home Assistant blueprint YAML configuration based on the user request.
+
+          Please respond only with markdown that contains yaml. You can
+          add comments inline with your step by step thinking. The response must start
+          with ```yaml and end with ``` because your answer will be parsed by code. It
+          is very important to stick to the format.
+          Current time is 04:42:25. Today's date is 2026-12-30.
+        created: 2026-12-30 12:42:25.143313+00:00
+      - role: user
+        content: |
+          # Light on door
+
+          ## Problem statement
+
+          Create an blueprint automation to turn on a light when the door opens.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the pantry light when the pantry door opens
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input          | Description                                                                     |
+          | -------------- | ------------------------------------------------------------------------------- |
+          | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+          | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+          The automation should trigger when the door opens, and turn the light on. The
+          light should be shut off when the door closes or after a 2 minute timeout.
+        attachments: null
+        created: 2026-12-30 12:42:25.141938+00:00
+      tools: null
+    timestamp: 2026-12-30 12:42:25.143322+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: |
+          # Light on door
+
+          ## Problem statement
+
+          Create an blueprint automation to turn on a light when the door opens.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the pantry light when the pantry door opens
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input          | Description                                                                     |
+          | -------------- | ------------------------------------------------------------------------------- |
+          | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+          | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+          The automation should trigger when the door opens, and turn the light on. The
+          light should be shut off when the door closes or after a 2 minute timeout.
+        attachments: null
+        created: 2026-12-30 12:42:25.141938+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: |-
+          ```yaml
+          blueprint:
+            name: Light on door
+            description: Turn on a light when a door opens, and turn it off when the door closes or after a 2 minute timeout.
+            domain: automation
+            input:
+              # The binary_sensor that represents the door state
+              door_sensor:
+                name: Door sensor
+                description: A binary_sensor that triggers the automation to start.
+                selector:
+                  entity:
+                    filter:
+                      domain: binary_sensor
+              # One or more lights to control
+              light_switch:
+                name: Light switch
+                description: One or more light entity targets to turn on or off when the automation fires.
+                selector:
+                  entity:
+                    multiple: true
+                    filter:
+                      domain: light
+
+          name: Light on door
+
+          # Trigger: the door sensor turns on (door opened)
+          triggers:
+            - trigger: state
+              entity_id: !input door_sensor
+              to: "on"
+
+          conditions: []
+
+          actions:
+            # Turn the light(s) on
+            - action: light.turn_on
+              target:
+                entity_id: !input light_switch
+
+            # Wait until either the door closes (sensor goes off) or 2 minutes pass.
+            # If the timeout fires, execution continues to the next action.
+            - wait_for_trigger:
+                - trigger: state
+                  entity_id: !input door_sensor
+                  to: "off"
+              timeout: "00:02:00"
+
+            # Turn the light(s) off (door closed or 2 minute timeout elapsed)
+            - action: light.turn_off
+              target:
+                entity_id: !input light_switch
+
+          # Keep a single instance: reopening the door restarts the timer
+          mode: single
+          max_exceeded: silent
+          ```
+        thinking_content: "The user wants a Home Assistant blueprint YAML configuration.\
+          \ Let me think through this.\n\nBlueprint requirements:\n- Inputs: `door_sensor`\
+          \ (binary_sensor) and `light_switch` (light entity target - one or more)\n\
+          - Trigger when door opens → turn light on\n- Light shuts off when door closes\
+          \ OR after 2 minute timeout\n\nLet me design:\n\nBlueprint metadata:\n-\
+          \ name: \"Light on door\"\n- description: \"Turn on a light when a door\
+          \ opens, and turn it off when the door closes or after a timeout.\"\n- domain:\
+          \ automation\n- source_url maybe\n- input: door_sensor (binary_sensor, required),\
+          \ light_switch (light, required, multiple)\n\nAutomation logic:\n- Trigger:\
+          \ door_sensor binary_sensor state becomes \"on\" (door opened). Hmm — depends\
+          \ on sensor convention. Typically binary_sensor for a door: \"on\" = open.\
+          \ Let's default to triggering when the binary sensor turns on.\n- Variables:\
+          \ wait_time timeout 2 minutes.\n- Action: turn on light; wait 2 minutes;\
+          \ if door still open or whatever turn light off? Also need to handle door\
+          \ closing.\n\nBetter approach with a \"wait_for_trigger\" pattern? Actually\
+          \ simpler: \n\nAutomation structure:\n- trigger: door_sensor state == \"\
+          on\"\n- action:\n  - turn_on light\n  - wait_for_trigger:\n    - trigger:\
+          \ door_sensor state == \"off\" (door closed) → turn light off\n    - timeout:\
+          \ 02:00 → turn light off\n\nThat's clean. Wait_for_trigger with timeout\
+          \ and else? Actually wait_for_trigger has timeout. Usage:\n\n```yaml\n-\
+          \ wait_for_trigger:\n    - trigger: state\n      entity_id: !input door_sensor\n\
+          \      to: \"off\"\n  timeout: \"00:02:00\"\n- action: ...\n```\n\nHmm,\
+          \ in newer blueprints / automation syntax, wait_for_trigger timeout: after\
+          \ timeout it just continues with remaining actions. So:\n\n```yaml\nactions:\n\
+          \  - action: light.turn_on\n    target: !input light_switch\n  - wait_for_trigger:\n\
+          \      - trigger: state\n        entity_id: !input door_sensor\n       \
+          \ from: \"on\"\n        to: \"off\"\n    timeout: \"00:02:00\"\n  - action:\
+          \ light.turn_off\n    target: !input light_switch\n```\n\nBut if door closes,\
+          \ we turn off. If timeout occurs, we also turn off. That works. But there's\
+          \ a subtle issue: wait_for_trigger default waits for any trigger listed;\
+          \ if timeout, continues. Good.\n\nAlternatively use timer entity, but wait_for_trigger\
+          \ is the standard blueprint pattern.\n\nAlso should light be turned on again\
+          \ if door closes and reopens? If the automation is in wait state when the\
+          \ door closes and then opens again... Automation would be re-triggered?\
+          \ The trigger would fire again, creating a new instance; but there may be\
+          \ double-timeout issue. That's acceptable for a blueprint.\n\nBlueprint\
+          \ inputs syntax:\n\n```yaml\nblueprint:\n  name: Light on door\n  description:\
+          \ Turn on a light when a door opens, and turn it off when the door closes\
+          \ or after a 2 minute timeout.\n  domain: automation\n  input:\n    door_sensor:\n\
+          \      name: Door sensor\n      description: A binary_sensor that triggers\
+          \ the automation to start.\n      selector:\n        entity:\n         \
+          \ filter:\n            domain: binary_sensor\n    light_switch:\n      name:\
+          \ Light switch\n      description: One or more light entity targets to turn\
+          \ on or off when the automation fires.\n      selector:\n        entity:\n\
+          \          multiple: true\n          filter:\n            domain: light\n\
+          ```\n\nAutomation:\n\n```yaml\ntriggers:\n  - trigger: state\n    entity_id:\
+          \ !input door_sensor\n    to: \"on\"\nactions:\n  - action: light.turn_on\n\
+          \    target:\n      entity_id: !input light_switch\n  - wait_for_trigger:\n\
+          \      - trigger: state\n        entity_id: !input door_sensor\n       \
+          \ to: \"off\"\n    timeout: \"00:02:00\"\n  - action: light.turn_off\n \
+          \   target:\n      entity_id: !input light_switch\nmode: single\n```\n\n\
+          Wait, `if` condition on wait_for_trigger with timeout: when timeout occurs,\
+          \ the rest of actions proceed. Good.\n\nOne consideration: should we only\
+          \ turn off if the automation turned it on? E.g., if door sensor triggers\
+          \ but the automation was already in wait state (door closes→opens quickly),\
+          \ the second run's turn_off might turn it off while light is still needed.\
+          \ Using mode: single ensures that... actually mode single cancels existing\
+          \ instances and starts a new one. That's a decent choice — when reopened,\
+          \ previous automation instance is canceled and restarted. But canceling\
+          \ the wait_for_trigger of the previous instance then the timeout... In mode\
+          \ single, the automation triggers anew and previous execution is canceled;\
+          \ the wait is canceled, then new wait starts. Then final action turns off\
+          \ after new timeout. That works okay.\n\nActually careful: if mode: single\
+          \ and the door closes quickly creating a new trigger... fine.\n\nTimeout\
+          \ duration: 2 minutes = \"00:02:00\". Blueprint input for timeout? The spec\
+          \ says inputs are only door_sensor and light_switch. So hardcode 2 minute\
+          \ timeout.\n\nNote in newer Home Assistant versions, `triggers:`/`actions:`\
+          \ multi-value keys are allowed in automations (2024+). Blueprints can use\
+          \ them. To be safe, I could use classic `trigger:` / `action:` lists. But\
+          \ the modern style with `triggers` works with blueprints too. Hmm, the blueprint\
+          \ YAML `automation:` section — in blueprints, the file looks like:\n\n```yaml\n\
+          blueprint:\n  ...\n  input: ...\n  choose: ... (optional)\n\nname: ...\n\
+          description: ...\n\ntriggers:\n  - ...\n\nconditions: []\nactions:\n  -\
+          \ ...\n```\n\nActually blueprint YAML has top-level `name`, `description`,\
+          \ and the automation content can be `triggers`/`actions` or a list style.\
+          \ Let me recall the blueprint format. A blueprint file:\n\n```yaml\nblueprint:\n\
+          \  name: My blueprint\n  description: My description\n  domain: automation\n\
+          \  input:\n    sensor:\n      name: Sensor\n      selector:\n        entity:\n\
+          \          domain: sensor\n\ntriggers:\n  - trigger: state\n    entity_id:\
+          \ !input sensor\n\nactions:\n  - action:...\n```\n\nYes, that's correct:\
+          \ top-level `triggers` and `actions`, with blueprint metadata in `blueprint:`\
+          \ section.\n\nEntity selection multiple: `selector: {entity: {multiple:\
+          \ true, filter: {domain: light}}}`. And in the automation, `entity_id: !input\
+          \ light_switch` — for turn_on, target: entity_id: !input light_switch. With\
+          \ multiple entity IDs passed as target entity_id it works.\n\nFor conditional\
+          \ rendering, no need.\n\nEdge: light.turn_on with a target entity_id list\
+          \ — fine.\n\nFor the wait_for_trigger in the middle of the automation —\
+          \ blueprints support wait_for_trigger inside actions? Yes, wait_for_trigger\
+          \ is a valid action in automations.\n\nLet me also consider turning light\
+          \ off only if it was on? The spec: \"The light should be shut off when the\
+          \ door closes or after a 2 minute timeout.\" So just turn off.\n\nAlso maybe\
+          \ add a condition? Not needed.\n\nFormat: respond only with markdown containing\
+          \ yaml, start with ```yaml and end with ```.\n\nInclude comments inline\
+          \ as requested by system prompt (\"You can add comments inline with your\
+          \ step by step thinking\"). So I can add comments.\n\nThe response must\
+          \ start with ```yaml. Good."
+        tool_calls: null
+        native: null
+        created: 2026-12-30 12:42:49.874102+00:00
+    timestamp: 2026-12-30 12:42:49.874204+00:00
+  duration_ms: 24732.57
+  tries: 1
