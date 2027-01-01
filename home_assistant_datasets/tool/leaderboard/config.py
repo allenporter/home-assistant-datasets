@@ -50,6 +50,8 @@ def eval_reports(
     """Generate the list of eval reports."""
     for dataset in datasets:
         dataset_dir = report_dir / dataset
+        if not dataset_dir.is_dir():
+            continue
         for filename in sorted(dataset_dir.iterdir()):
             if not filename.is_dir():
                 continue

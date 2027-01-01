@@ -24,9 +24,7 @@ EVAL_COST = """
 - Cost breakdown:
     - {eval_cost.input_tokens} input tokens, ${eval_cost.model_rates.input_tokens:0.2f}/1M tokens
     - {eval_cost.output_tokens} output tokens, ${eval_cost.model_rates.output_tokens:0.2f}/1M tokens
-
-{eval_cost.model_rates.notes}
-"""
+{notes}"""
 
 
 def format_dataset_card(dataset_card: DatasetCard) -> str:
@@ -42,10 +40,12 @@ def format_dataset_card(dataset_card: DatasetCard) -> str:
 def format_model_card(
     model_card: ModelConfig, eval_cost: EvalCost | None = None
 ) -> str:
-    """Format a dataset card."""
+    """Format a model card."""
     eval_cost_str = ""
     if eval_cost is not None:
-        eval_cost_str = EVAL_COST.format(eval_cost=eval_cost)
+        raw_notes = eval_cost.model_rates.notes
+        notes = f"\n{raw_notes}\n" if raw_notes and raw_notes.strip() else ""
+        eval_cost_str = EVAL_COST.format(eval_cost=eval_cost, notes=notes)
     return CARD_MARKDOWN.format(
         name=model_card.model_id,
         description=model_card.description,
