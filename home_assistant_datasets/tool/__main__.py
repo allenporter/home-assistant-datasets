@@ -6,7 +6,6 @@ import logging
 import sys
 import types
 from collections.abc import Mapping
-from pathlib import Path
 
 from . import collect, convert, leaderboard
 from . import eval as eval_cmd
@@ -55,10 +54,6 @@ def get_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     """Run a CLI subcommand."""
-    if not Path("requirements_dev.txt").is_file():
-        print("Run from project root")
-        return 1
-
     args = get_arguments(argv)
 
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)

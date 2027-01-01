@@ -23,6 +23,7 @@ from home_assistant_datasets.tool.runner import (
     infer_eval_path,
     normalize_pytest_args,
     resolve_datasets,
+    resolve_eval_path,
     run_tasks,
 )
 
@@ -104,7 +105,7 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
             raise ValueError(f"Model output directory does not exist: {output_dir}")
 
         pytest_args = [
-            card.eval_path,
+            resolve_eval_path(card.eval_path, card.dataset_path),
             f"--model_output_dir={output_dir}",
             *extra_args,
         ]

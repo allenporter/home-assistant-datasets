@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import pathlib
 import subprocess
 from unittest.mock import MagicMock, patch
@@ -67,6 +68,12 @@ def test_collect_build_tasks_single_and_passthrough(tmp_path: pathlib.Path) -> N
     assert task.command[1:] == [
         "-m",
         "pytest",
+        "-p",
+        "no:respx",
+        "-o",
+        "asyncio_mode=auto",
+        "-o",
+        "asyncio_default_fixture_loop_scope=function",
         runner.COLLECT_TEST_PATH,
         "--models=llama3.1,gpt-5.4-mini",
         "--dataset=datasets/assist",
@@ -141,10 +148,19 @@ def test_eval_build_tasks_dispatches_per_dataset_card() -> None:
     with patch.object(runner, "get_ha_version", return_value="2026.12.4"):
         tasks = eval_cmd.build_tasks(args)
     by_name = {t.name: t for t in tasks}
-    assert by_name["assist"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["assist-mini"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["questions"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["automations"].command[3] == "datasets/automations"
+    expected_default_eval = runner.resolve_eval_path(DEFAULT_EVAL_PATH)
+    assert by_name["assist"].command == runner.build_pytest_command(
+        [expected_default_eval, "--model_output_dir=reports/assist/2026.12.4"]
+    )
+    assert by_name["assist-mini"].command == runner.build_pytest_command(
+        [expected_default_eval, "--model_output_dir=reports/assist-mini/2026.12.4"]
+    )
+    assert by_name["questions"].command == runner.build_pytest_command(
+        [expected_default_eval, "--model_output_dir=reports/questions/2026.12.4"]
+    )
+    assert by_name["automations"].command == runner.build_pytest_command(
+        ["datasets/automations", "--model_output_dir=reports/automations/2026.12.4"]
+    )
 
 
 def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> None:
@@ -165,7 +181,9 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
     args = cli.get_arguments(["eval", f"--model-output-dir={tmp_path}"])
     tasks = eval_cmd.build_tasks(args)
     assert len(tasks) == 1
-    assert tasks[0].command[3] == "datasets/automations"
+    assert tasks[0].command == runner.build_pytest_command(
+        ["datasets/automations", f"--model_output_dir={tmp_path}"]
+    )
 
 
 def test_eval_missing_dirs_behavior(tmp_path: pathlib.Path) -> None:
@@ -261,3 +279,68 @@ def test_run_tasks_terminates_children_on_keyboard_interrupt() -> None:
             runner.run_tasks([task], parallel=1)
 
     mock_proc.terminate.assert_called_once()
+
+
+def test_main_runs_outside_repo_root(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLI main() and package paths work from a CWD without requirements_dev.txt."""
+    output_dir = tmp_path / "outputs"
+    with contextlib.chdir(tmp_path):
+        collect_path = pathlib.Path(runner.COLLECT_TEST_PATH)
+        eval_path = pathlib.Path(runner.resolve_eval_path(DEFAULT_EVAL_PATH))
+        inferred_path = pathlib.Path(runner.infer_eval_path(tmp_path))
+        rc = cli.main(["eval", f"--model-output-dir={output_dir}", "--dry-run"])
+
+    assert rc == 0
+    assert collect_path.is_absolute() and collect_path.is_dir()
+    assert eval_path.is_absolute() and eval_path.is_dir()
+    assert inferred_path == eval_path
+    out = capsys.readouterr().out
+    assert str(eval_path) in out
+    assert "no:respx" in out
+    assert "asyncio_mode=auto" in out
+
+
+def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> None:
+    """build_pytest_command works against an external pytest.ini without repo addopts."""
+    external_ini = tmp_path / "pytest.ini"
+    external_ini.write_text("[pytest]\nasyncio_mode = strict\n")
+    output_dir = tmp_path / "outputs"
+    output_dir.mkdir()
+    cmd = runner.build_pytest_command(
+        [
+            "-c",
+            str(external_ini),
+            runner.resolve_eval_path(DEFAULT_EVAL_PATH),
+            f"--model_output_dir={output_dir}",
+            "--collect-only",
+            "-q",
+        ]
+    )
+    result = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_resolve_eval_path_relative_and_existing(tmp_path: pathlib.Path) -> None:
+    """resolve_eval_path prefers dataset-relative paths over CWD collisions."""
+    dataset_dir = tmp_path / "my_dataset"
+    dataset_eval_dir = dataset_dir / "eval_tests"
+    dataset_eval_dir.mkdir(parents=True)
+    dataset_tests_dir = dataset_dir / "tests"
+    dataset_tests_dir.mkdir()
+    (tmp_path / "tests").mkdir()
+    cwd_eval_dir = tmp_path / "cwd_eval"
+    cwd_eval_dir.mkdir()
+
+    with contextlib.chdir(tmp_path):
+        assert runner.resolve_eval_path("eval_tests", dataset_dir) == str(
+            dataset_eval_dir
+        )
+        assert runner.resolve_eval_path("tests", dataset_dir) == str(dataset_tests_dir)
+        assert runner.resolve_eval_path(".", dataset_dir) == str(dataset_dir)
+        assert runner.resolve_eval_path("cwd_eval", dataset_dir) == "cwd_eval"
+        assert runner.resolve_eval_path(str(cwd_eval_dir), dataset_dir) == str(
+            cwd_eval_dir
+        )
+        assert runner.resolve_eval_path("missing_eval", dataset_dir) == "missing_eval"
