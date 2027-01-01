@@ -53,6 +53,9 @@ class DatasetCard(DataClassYAMLMixin):
     config_entry_options: dict[str, Any] | None = field(default=None)
     """Additional config entry options to include in model entry configs for this dataset."""
 
+    system_prompt: str | None = field(default=None)
+    """Optional system prompt override for models evaluated on this dataset."""
+
     @property
     def dataset_path(self) -> pathlib.Path:
         """Path to use for reading dataset files."""

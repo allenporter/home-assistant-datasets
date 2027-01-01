@@ -1,9 +1,10 @@
 """Module related to reading model configuration files."""
 
+import dataclasses
 import pathlib
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any
+from typing import Any, Self
 
 from mashumaro.mixins.yaml import DataClassYAMLMixin
 
@@ -76,6 +77,52 @@ class ModelConfig:
 
     cost: Cost | None = None
     """Cost metrics for the model entry."""
+
+    def merge_overrides(
+        self,
+        *,
+        data: dict[str, Any] | None = None,
+        options: dict[str, Any] | None = None,
+        system_prompt: str | None = None,
+    ) -> Self:
+        """Return a new ModelConfig with dataset and prompt overrides applied.
+
+        For modern integrations configured via `subentries_data`, option
+        overrides and `system_prompt` are merged into each `conversation`
+        subentry's `data` dict. For legacy options-based integrations, they
+        are merged into top-level `config_entry_options`.
+        """
+        merged_data: dict[str, Any] = dict(self.config_entry_data or {})
+        if data:
+            merged_data.update(data)
+
+        option_overrides: dict[str, Any] = dict(options or {})
+        if system_prompt:
+            option_overrides["prompt"] = system_prompt
+
+        if self.subentries_data:
+            merged_subentries: list[dict[str, Any]] = []
+            for subentry in self.subentries_data:
+                subentry_copy = dict(subentry)
+                subentry_data = dict(subentry.get("data") or {})
+                if subentry.get("subentry_type") == "conversation":
+                    subentry_data.update(option_overrides)
+                subentry_copy["data"] = subentry_data
+                merged_subentries.append(subentry_copy)
+            return dataclasses.replace(
+                self,
+                config_entry_data=merged_data,
+                config_entry_options=dict(self.config_entry_options or {}),
+                subentries_data=merged_subentries,
+            )
+
+        merged_options: dict[str, Any] = dict(self.config_entry_options or {})
+        merged_options.update(option_overrides)
+        return dataclasses.replace(
+            self,
+            config_entry_data=merged_data,
+            config_entry_options=merged_options,
+        )
 
 
 @dataclass

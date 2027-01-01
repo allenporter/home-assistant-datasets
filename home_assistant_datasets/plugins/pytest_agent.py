@@ -7,7 +7,6 @@ This also depends on the `pytest_dataset` plugin for loading any dataset
 specific agent configuration needed.
 """
 
-import dataclasses
 import logging
 import socket
 from collections.abc import Generator
@@ -108,35 +107,22 @@ def merged_model_config_fixture(
     request: pytest.FixtureRequest,
     system_prompt: str | None,
 ) -> ModelConfig:
-    """Fixture that merges in model settings from the DataSet card."""
-    options: dict[str, Any] = {}
-    if model_config.config_entry_options:
-        options.update(model_config.config_entry_options)
-    data: dict[str, Any] = {}
-    if model_config.config_entry_data:
-        data.update({**model_config.config_entry_data})
-
-    # Override any config entry data from the dataset (e.g. changing LLM API)
+    """Fixture that merges in model settings from the DatasetCard."""
+    # Override any config entry data from the dataset (e.g. changing LLM API).
     # This is an optional fixture, so we can use the agent plugin independently,
     # but still allow merging in overrides when available.
     try:
         dataset_card: DatasetCard | None = request.getfixturevalue("dataset_card")
     except pytest.FixtureLookupError:
         dataset_card = None
-    if dataset_card is not None:
-        if dataset_card.config_entry_options:
-            options.update(dataset_card.config_entry_options)
-        if dataset_card.config_entry_data:
-            data.update(dataset_card.config_entry_data)
 
-    # Override the default system prompt with a fixture specific prompt
-    if system_prompt:
-        options["prompt"] = system_prompt
-
-    return dataclasses.replace(
-        model_config,
-        config_entry_options=options,
-        config_entry_data=data,
+    effective_prompt = system_prompt or (
+        dataset_card.system_prompt if dataset_card is not None else None
+    )
+    return model_config.merge_overrides(
+        data=dataset_card.config_entry_data if dataset_card is not None else None,
+        options=dataset_card.config_entry_options if dataset_card is not None else None,
+        system_prompt=effective_prompt,
     )
 
 
