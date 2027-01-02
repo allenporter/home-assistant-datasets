@@ -114,7 +114,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     dataset_card = read_dataset_card(dataset_path)
 
     categories_str: str | None = metafunc.config.getoption("categories")
-    categories = set(categories_str.split(",") if categories_str else {})
+    categories = (
+        {c.strip() for c in categories_str.split(",") if c.strip()}
+        if categories_str
+        else set()
+    )
     if count_opt := metafunc.config.getoption("count"):
         count: int | None = int(count_opt)
     else:
@@ -133,7 +137,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
     sample: int | None = metafunc.config.getoption("sample")
     if sample is not None:
-        tasks = random.sample(tasks, sample)
+        if sample < 0:
+            raise ValueError(f"--sample must be >= 0, got {sample}")
+        if sample < len(tasks):
+            tasks = random.sample(tasks, sample)
 
     metafunc.parametrize(
         "eval_task", [pytest.param(task, id=task.task_id) for task in tasks]
