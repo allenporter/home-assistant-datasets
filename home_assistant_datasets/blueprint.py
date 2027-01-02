@@ -12,8 +12,8 @@ from typing import Generator
 
 import yaml
 
-# Regular expression to extract yaml/blueprint from the model output.
-YAML_RESPONSE = re.compile(r".*```yaml\s*(.*?)\s+```.*", re.DOTALL | re.MULTILINE)
+# Capture raw block content and strip in Python to avoid backtracking on unclosed fences.
+YAML_RESPONSE = re.compile(r"```yaml(.*?)```", re.DOTALL)
 
 
 @dataclass(kw_only=True)
@@ -57,22 +57,31 @@ class BlueprintContent:
             )  # Ignore constructors
         except yaml.YAMLError as err:
             err_str = str(err).replace("\n", " ")
-            assert False, f"Blueprint was not valid yaml: {err_str}"
+            raise AssertionError(f"Blueprint was not valid yaml: {err_str}") from err
 
+        if not isinstance(doc, dict):
+            raise AssertionError("Blueprint yaml must be a mapping")
         blueprint = doc.get("blueprint")
-        assert blueprint, "Blueprint yaml did not contain 'blueprint:' key"
-        input = blueprint.get("input")
-        assert input
+        if not isinstance(blueprint, dict):
+            raise AssertionError(
+                "Blueprint yaml did not contain a 'blueprint:' mapping"
+            )
+        inputs = blueprint.get("input")
+        if not isinstance(inputs, dict) or not inputs:
+            raise AssertionError(
+                "Blueprint yaml did not contain a non-empty 'input:' mapping"
+            )
         for key in expected_inputs:
-            assert key in input, f"Required input '{key}' missing from blueprint"
+            if key not in inputs:
+                raise AssertionError(f"Required input '{key}' missing from blueprint")
 
 
 @contextmanager
 def extract_blueprint_content(response: str) -> Generator[BlueprintContent, None, None]:
     """Extract the blueprint content from the model output into a temporary file."""
 
-    m = YAML_RESPONSE.match(response)
-    if not m or (match_text := m.group(1)) is None:
+    m = YAML_RESPONSE.search(response)
+    if not m:
         text = response[:100].replace("\n", " ")
         if len(response) > 100:
             text += "..."
@@ -86,6 +95,7 @@ def extract_blueprint_content(response: str) -> Generator[BlueprintContent, None
         )
         return
 
+    match_text = m.group(1).strip()
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete_on_close=False) as tf:
         filename = tf.name
         tf.write(match_text)
