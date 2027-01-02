@@ -76,6 +76,9 @@ class Action(DataClassYAMLMixin):
     sentences: list[str]
     """Sentences spoken."""
 
+    case_id: str | None = None
+    """Stable identifier for cases with the same sentence slug in one record."""
+
     setup: dict[str, EntityState] = field(default_factory=dict)
     """Initial entity states to override keyed by entity_id."""
 

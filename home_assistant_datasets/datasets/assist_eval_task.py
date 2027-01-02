@@ -68,6 +68,11 @@ class EvalTask(DataClassYAMLMixin):
             self.record_source.record_id,
             _make_slug(text_parts[0]),
         ]
+        if self.action.case_id is not None:
+            case_id = _make_slug(self.action.case_id)
+            if not case_id:
+                raise ValueError("case_id must have a non-empty slug")
+            id_parts.append(f"case_{case_id}")
         if self.task_num is not None:
             id_parts.append(str(self.task_num))
         return "-".join(id_parts)
@@ -84,6 +89,7 @@ def generate_assist_eval_tasks(
 ) -> Generator[EvalTask, None, None]:
     """Generate evaluation tasks for the dataset records."""
     assert record.record_source is not None
+    seen: set[str] = set()
     for action in record.tests or ():
         if not action.sentences:
             raise ValueError("No sentences defined for the action")
@@ -93,7 +99,7 @@ def generate_assist_eval_tasks(
                     **(record.metadata or {}),
                     **(action.metadata or {}),
                 } or None
-                yield EvalTask(
+                task = EvalTask(
                     record_source=record.record_source,
                     category=record.category,
                     input_text=sentence,
@@ -101,3 +107,10 @@ def generate_assist_eval_tasks(
                     task_num=task_num,
                     metadata=metadata,
                 )
+                task_id = task.task_id
+                if task_id in seen:
+                    raise ValueError(
+                        f"Duplicate task ID {task_id!r}. Use distinct case_id values."
+                    )
+                seen.add(task_id)
+                yield task
