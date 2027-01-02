@@ -16,6 +16,8 @@ from home_assistant_datasets.models import (
     read_model,
     read_models,
 )
+from home_assistant_datasets.scrape import SCRAPE_CONTEXT_FILE
+from home_assistant_datasets.yaml_loaders import yaml_decode
 
 
 def test_models(snapshot: SnapshotAssertion) -> None:
@@ -44,6 +46,32 @@ def test_read_model_missing_does_not_leak_secrets() -> None:
             read_model("does-not-exist")
     assert "does-not-exist" in str(exc_info.value)
     assert "TOP_SECRET_KEY" not in str(exc_info.value)
+
+
+def test_report_models_have_config() -> None:
+    """Test that every evaluated model in reports has a model configuration file."""
+    model_ids = set()
+    with patch("home_assistant_datasets.secrets.get_secret", return_value="SECRET"):
+        for model_file in sorted(MODEL_CONFIG_DIR.glob("**/*.yaml")):
+            with model_file.open() as fd:
+                model_ids.add(yaml_decode(fd, ModelConfig).model_id)
+
+    missing = []
+    for model_dir in sorted(pathlib.Path("reports").glob("*/*/*")):
+        if not model_dir.is_dir():
+            continue
+        # Ignore directories with no actual results, such as aborted scrapes
+        # that only wrote the scrape context.
+        if not any(path.name != SCRAPE_CONTEXT_FILE for path in model_dir.iterdir()):
+            continue
+        if model_dir.name not in model_ids:
+            missing.append(str(model_dir))
+
+    assert not missing, (
+        "Missing model configuration for report directories: "
+        + ", ".join(missing)
+        + ". Add a models/<model_id>.yaml file for each evaluated model."
+    )
 
 
 def test_merge_overrides_options_model() -> None:
