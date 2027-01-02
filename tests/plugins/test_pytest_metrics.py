@@ -4,6 +4,7 @@ import pathlib
 import tempfile
 
 import pytest
+import yaml
 from syrupy import SnapshotAssertion
 
 PLUGINS = ["home_assistant_datasets.plugins.pytest_metrics"]
@@ -40,7 +41,7 @@ TEST_FILE_CONTENTS_FORMAT = """
 
     import pytest
 
-    from home_assistant_datasets.agent.trace_events import TokenStats
+    from home_assistant_datasets.metrics.trace_events import TokenStats
     from home_assistant_datasets.metrics.report import ScrapeRecord
 
     @pytest.mark.eval_model_outputs
@@ -123,6 +124,8 @@ def test_verify_report_output_files(
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
 
     # Parse the output lines for "Generated eval report" filenames
@@ -172,6 +175,8 @@ def test_broken_setup(broken_fixture: None) -> None:
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
 
     reports_yaml = (model_output_path / "reports.yaml").read_text()
@@ -215,9 +220,100 @@ def test_marked_eval() -> None:
         tmpdir,
         "-p",
         "no:homeassistant",
+        "-p",
+        "no:respx",
     )
     assert result.ret == 0
 
     reports_yaml = (model_output_path / "reports.yaml").read_text()
     assert "good: 1" in reports_yaml
     assert "total: 1" in reports_yaml
+
+
+def test_tool_stats_and_metrics_in_reports_token_stats(
+    pytester: pytest.Pytester, tmpdir: str
+) -> None:
+    """Multi-turn tool stats and context metrics aggregate into reports-token-stats.yaml."""
+    pytester.makepyfile(
+        test_tool_stats="""
+import pytest
+
+
+@pytest.mark.eval_model_outputs
+def test_pass_1() -> None:
+    assert True
+
+
+@pytest.mark.eval_model_outputs
+def test_pass_2() -> None:
+    assert True
+"""
+    )
+    pytester.makeini(PYTEST_INI)
+
+    model_output_path = pathlib.Path(tmpdir)
+    (model_output_path / "model-1").mkdir()
+    (model_output_path / "model-1" / "model-1-output.yaml").write_text(
+        """---
+uuid: 11111111-1111-1111-1111-111111111111
+task_id: tool-search-task-1
+model_id: tool-search-model
+category: control
+task:
+  input_text: Turn on the porch light
+response: Done
+context:
+  total_tools_registered: 95
+  duration_ms: 500.0
+  metrics:
+    tool_discovery_recall: 1.0
+    unintended_mutation: 0
+  conversation_trace:
+  - event_type: agent_detail
+    data:
+      tools: [{name: search_tools}, {name: GetLiveContext}]
+  - event_type: agent_detail
+    data:
+      stats: {input_tokens: 150, cached_input_tokens: 50, output_tokens: 15}
+  - event_type: tool_call
+    data: {tool_name: search_tools, tool_args: {query: light}}
+  - event_type: agent_detail
+    data:
+      tools: [{name: search_tools}, {name: GetLiveContext}, {name: HassTurnOn}, {name: HassTurnOff}]
+  - event_type: agent_detail
+    data:
+      stats: {input_tokens: 250, cached_input_tokens: 100, output_tokens: 20}
+  - event_type: tool_call
+    data: {tool_name: HassTurnOn, tool_args: {name: Porch Light}}
+"""
+    )
+
+    pytester.plugins.extend(PLUGINS)
+    result = pytester.runpytest_subprocess(
+        "--model_output_dir",
+        tmpdir,
+        "-p",
+        "no:homeassistant",
+        "-p",
+        "no:respx",
+    )
+    assert result.ret == 0
+
+    stats = yaml.safe_load((model_output_path / "reports-token-stats.yaml").read_text())
+    assert len(stats) == 1
+    row = stats[0]
+    assert row["model_id"] == "tool-search-model"
+    assert row["token_sum"]["n_count"] == 2
+    assert row["tool_stats"] == {
+        "round_trips_avg": 2.0,
+        "tool_calls_avg": 2.0,
+        "tools_sent_per_turn_avg": 3.0,
+        "max_tools_sent_avg": 4.0,
+        "total_tools_registered_avg": 95.0,
+    }
+    assert row["metrics_avg"] == {
+        "tool_discovery_recall": 1.0,
+        "unintended_mutation": 0.0,
+    }
+    reports_yaml = yaml.safe_load((model_output_path / "reports.yaml").read_text())
+    assert reports_yaml[0]["good_percent"] == "100.0%"

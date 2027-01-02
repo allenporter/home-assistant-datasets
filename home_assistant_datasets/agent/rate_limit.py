@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from pyrate_limiter import (
     Duration,
     Limiter,
@@ -36,11 +36,14 @@ class RateLimitedAgent(ConversationAgent):
         text: str,
         *,
         structure: Any | None = None,
+        context: Context | None = None,
     ) -> str:
         """Process a text input and return the response."""
         if self._rate_limiter:
             await self._rate_limiter.try_acquire_async("item")
-        return await self._agent.async_process(hass, text, structure=structure)
+        return await self._agent.async_process(
+            hass, text, structure=structure, context=context
+        )
 
     def trace_context(self) -> dict[str, Any]:
         """Record any relevant trace context captured during the requests."""

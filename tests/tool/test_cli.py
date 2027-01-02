@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import pathlib
 import subprocess
+from collections.abc import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from home_assistant_datasets.datasets.dataset_card import DEFAULT_EVAL_PATH
 from home_assistant_datasets.tool import __main__ as cli
 from home_assistant_datasets.tool import collect as collect_cmd
 from home_assistant_datasets.tool import eval as eval_cmd
@@ -67,6 +68,12 @@ def test_collect_build_tasks_single_and_passthrough(tmp_path: pathlib.Path) -> N
     assert task.command[1:] == [
         "-m",
         "pytest",
+        "-p",
+        "no:respx",
+        "-o",
+        "asyncio_mode=auto",
+        "-o",
+        "asyncio_default_fixture_loop_scope=function",
         runner.COLLECT_TEST_PATH,
         "--models=llama3.1,gpt-5.4-mini",
         "--dataset=datasets/assist",
@@ -141,10 +148,12 @@ def test_eval_build_tasks_dispatches_per_dataset_card() -> None:
     with patch.object(runner, "get_ha_version", return_value="2026.12.4"):
         tasks = eval_cmd.build_tasks(args)
     by_name = {t.name: t for t in tasks}
-    assert by_name["assist"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["assist-mini"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["questions"].command[3] == DEFAULT_EVAL_PATH
-    assert by_name["automations"].command[3] == "datasets/automations"
+    assert by_name["assist"].command[-2] == runner.EVAL_TEST_PATH
+    assert by_name["assist-mini"].command[-2] == runner.EVAL_TEST_PATH
+    assert by_name["questions"].command[-2] == runner.EVAL_TEST_PATH
+    assert by_name["automations"].command[-2] == "datasets/automations"
+    assert by_name["assist"].command[-4:-2] == ["-p", "no:homeassistant"]
+    assert "no:homeassistant" not in by_name["automations"].command
 
 
 def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> None:
@@ -165,7 +174,17 @@ def test_eval_infers_eval_path_from_scrape_context(tmp_path: pathlib.Path) -> No
     args = cli.get_arguments(["eval", f"--model-output-dir={tmp_path}"])
     tasks = eval_cmd.build_tasks(args)
     assert len(tasks) == 1
-    assert tasks[0].command[3] == "datasets/automations"
+    assert tasks[0].command[-2] == "datasets/automations"
+    assert "no:homeassistant" not in tasks[0].command
+
+    empty_dir = tmp_path / "default_eval"
+    empty_dir.mkdir()
+    default_tasks = eval_cmd.build_tasks(
+        cli.get_arguments(["eval", f"--model-output-dir={empty_dir}"])
+    )
+    assert len(default_tasks) == 1
+    assert default_tasks[0].command[-2] == runner.EVAL_TEST_PATH
+    assert default_tasks[0].command[-4:-2] == ["-p", "no:homeassistant"]
 
 
 def test_eval_missing_dirs_behavior(tmp_path: pathlib.Path) -> None:
@@ -261,3 +280,128 @@ def test_run_tasks_terminates_children_on_keyboard_interrupt() -> None:
             runner.run_tasks([task], parallel=1)
 
     mock_proc.terminate.assert_called_once()
+
+
+def test_main_runs_outside_repo_root(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLI main() and package paths work from a CWD without requirements_dev.txt."""
+    with contextlib.chdir(tmp_path):
+        assert cli.main(["eval", f"--model-output-dir={tmp_path}", "--dry-run"]) == 0
+    for path_str in (runner.COLLECT_TEST_PATH, runner.EVAL_TEST_PATH):
+        path = pathlib.Path(path_str)
+        assert path.is_absolute() and path.is_dir()
+    assert runner.EVAL_TEST_PATH in capsys.readouterr().out
+
+
+def test_eval_collect_only_with_external_pytest_ini(tmp_path: pathlib.Path) -> None:
+    """build_pytest_command collects eval tests under an external pytest.ini."""
+    external_ini = tmp_path / "pytest.ini"
+    external_ini.write_text("[pytest]\n")
+    cmd = runner.build_pytest_command(
+        [
+            "-c",
+            str(external_ini),
+            runner.EVAL_TEST_PATH,
+            f"--model_output_dir={tmp_path}",
+            "--collect-only",
+            "-q",
+        ]
+    )
+    result = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_resolve_pytest_path(tmp_path: pathlib.Path) -> None:
+    """resolve_pytest_path falls back to default, prefers dataset-relative, and preserves other paths."""
+    dataset_dir = tmp_path / "my_dataset"
+    dataset_tests = dataset_dir / "tests"
+    dataset_tests.mkdir(parents=True)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "repo_collect").mkdir()
+
+    with contextlib.chdir(tmp_path):
+        assert (
+            runner.resolve_pytest_path(None, runner.COLLECT_TEST_PATH)
+            == runner.COLLECT_TEST_PATH
+        )
+        assert (
+            runner.resolve_pytest_path("", runner.COLLECT_TEST_PATH, dataset_dir)
+            == runner.COLLECT_TEST_PATH
+        )
+        assert (
+            runner.resolve_pytest_path("tests", runner.EVAL_TEST_PATH, dataset_dir)
+            == dataset_tests.as_posix()
+        )
+        assert (
+            runner.resolve_pytest_path(".", runner.COLLECT_TEST_PATH, dataset_dir)
+            == dataset_dir.as_posix()
+        )
+        assert (
+            runner.resolve_pytest_path(
+                "repo_collect", runner.COLLECT_TEST_PATH, dataset_dir
+            )
+            == "repo_collect"
+        )
+        assert (
+            runner.resolve_pytest_path(
+                str(tmp_path), runner.COLLECT_TEST_PATH, dataset_dir
+            )
+            == tmp_path.as_posix()
+        )
+        assert (
+            runner.resolve_pytest_path("other", runner.EVAL_TEST_PATH, dataset_dir)
+            == "other"
+        )
+
+
+@pytest.mark.parametrize(
+    ("collect_path_yaml", "expected_target"),
+    [
+        (
+            "collect_path: custom_collect\n",
+            lambda ds: (ds / "custom_collect").as_posix(),
+        ),
+        (
+            "collect_path: collectors/custom\n",
+            lambda _ds: "collectors/custom",
+        ),
+        ("", lambda _ds: runner.COLLECT_TEST_PATH),
+    ],
+    ids=["dataset-relative", "repo-relative", "default"],
+)
+def test_collect_build_tasks_uses_configured_collect_path(
+    tmp_path: pathlib.Path,
+    collect_path_yaml: str,
+    expected_target: Callable[[pathlib.Path], str],
+) -> None:
+    """Collect dispatches to dataset-relative, repo-relative, or default collect_path."""
+    dataset_dir = tmp_path / "external_dataset"
+    (dataset_dir / "custom_collect").mkdir(parents=True)
+    (tmp_path / "collectors" / "custom").mkdir(parents=True)
+    (dataset_dir / "dataset_card.yaml").write_text(
+        f"name: external\ndescription: External dataset\nurls: []\n{collect_path_yaml}"
+    )
+    out_dir = tmp_path / "out"
+    models_dir = pathlib.Path("models").resolve().as_posix()
+    args = cli.get_arguments(
+        [
+            "collect",
+            "--models=assistant",
+            f"--dataset={dataset_dir}",
+            f"--model-output-dir={out_dir}",
+            f"--models-dir={models_dir}",
+        ]
+    )
+    with contextlib.chdir(tmp_path):
+        tasks = collect_cmd.build_tasks(args)
+    assert len(tasks) == 1
+    assert tasks[0].command == runner.build_pytest_command(
+        [
+            expected_target(dataset_dir),
+            "--models=assistant",
+            f"--dataset={dataset_dir}",
+            f"--model_output_dir={out_dir}",
+            f"--models_dir={models_dir}",
+        ]
+    )

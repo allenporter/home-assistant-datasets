@@ -18,7 +18,6 @@ from importlib.metadata import PackageNotFoundError, version
 import yaml
 
 from home_assistant_datasets.datasets.dataset_card import (
-    DEFAULT_EVAL_PATH,
     DatasetCard,
     read_dataset_card,
 )
@@ -27,9 +26,11 @@ from home_assistant_datasets.tool.leaderboard.config import DATASETS
 
 _LOGGER = logging.getLogger(__name__)
 
+_TOOL_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_DATASETS_DIR = pathlib.Path("datasets")
 DEFAULT_REPORTS_DIR = pathlib.Path("reports")
-COLLECT_TEST_PATH = "home_assistant_datasets/tool/collect"
+COLLECT_TEST_PATH = (_TOOL_DIR / "collect").as_posix()
+EVAL_TEST_PATH = (_TOOL_DIR / "eval").as_posix()
 ALL_DATASETS = "all"
 FAILURE_LOG_TAIL_LINES = 20
 
@@ -75,6 +76,22 @@ def default_output_dir(dataset_card: DatasetCard) -> pathlib.Path:
     return DEFAULT_REPORTS_DIR / dataset_card.name / get_ha_version()
 
 
+def resolve_pytest_path(
+    path: str | None,
+    default: str,
+    dataset_path: pathlib.Path | None = None,
+) -> str:
+    """Resolve a dataset card's pytest path, falling back to the built-in default."""
+    if not path:
+        return default
+    candidate = pathlib.Path(path)
+    if not candidate.is_absolute() and dataset_path is not None:
+        dataset_relative = dataset_path / candidate
+        if dataset_relative.exists():
+            return dataset_relative.as_posix()
+    return candidate.as_posix()
+
+
 def infer_eval_path(output_dir: pathlib.Path) -> str:
     """Infer the pytest eval path from _scrape_context.yaml in output_dir, if present."""
     for context_file in sorted(output_dir.glob(f"*/{SCRAPE_CONTEXT_FILE}")):
@@ -91,10 +108,14 @@ def infer_eval_path(output_dir: pathlib.Path) -> str:
                 continue
             dataset_path = pathlib.Path(dataset_path_str)
             if dataset_path.is_dir():
-                return read_dataset_card(dataset_path).eval_path
+                return resolve_pytest_path(
+                    read_dataset_card(dataset_path).eval_path,
+                    EVAL_TEST_PATH,
+                    dataset_path,
+                )
         except Exception as err:
             _LOGGER.warning("Could not infer eval path from %s: %s", context_file, err)
-    return DEFAULT_EVAL_PATH
+    return EVAL_TEST_PATH
 
 
 def normalize_pytest_args(pytest_args: list[str] | None) -> list[str]:
@@ -146,7 +167,20 @@ def resolve_concurrency(parallel: int | None, num_tasks: int) -> int:
 
 def build_pytest_command(pytest_args: Iterable[str]) -> list[str]:
     """Build a pytest command using the active Python interpreter."""
-    return [sys.executable, "-m", "pytest", *pytest_args]
+    # Match pytest.ini defaults so collect/eval work in external repos and wheel
+    # installs (respx fails to import httpcore under httpx2; no-op if absent).
+    return [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-p",
+        "no:respx",
+        "-o",
+        "asyncio_mode=auto",
+        "-o",
+        "asyncio_default_fixture_loop_scope=function",
+        *pytest_args,
+    ]
 
 
 def _terminate_proc(proc: subprocess.Popen[bytes]) -> None:

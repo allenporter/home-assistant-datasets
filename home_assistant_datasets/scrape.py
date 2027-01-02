@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 from importlib.metadata import version
 from typing import Any
 
-import yaml
 from mashumaro.config import BaseConfig
 from mashumaro.mixins.yaml import DataClassYAMLMixin
+from mashumaro.types import SerializationStrategy
 
-from .yaml_loaders import yaml_decode
+from .yaml_loaders import yaml_dump, yaml_safe_load
 
 __all__ = [
     "ScrapeConfig",
@@ -72,6 +72,18 @@ class ScrapeConfig(DataClassYAMLMixin):
         return self.scrape_output_path / f"{task_id}.yaml"
 
 
+class _DateTimeStrategy(SerializationStrategy):
+    """Accept both YAML-parsed datetimes and ISO-8601 strings on load."""
+
+    def serialize(self, value: datetime.datetime) -> str:
+        return value.isoformat()
+
+    def deserialize(self, value: datetime.datetime | str) -> datetime.datetime:
+        if isinstance(value, datetime.datetime):
+            return value
+        return datetime.datetime.fromisoformat(value)
+
+
 @dataclass(kw_only=True)
 class ScrapeContext(DataClassYAMLMixin):
     """Details about a collection of model outputs collected by this tooling."""
@@ -88,16 +100,20 @@ class ScrapeContext(DataClassYAMLMixin):
     version: str
     """The home assistant software version used to create the scrape record."""
 
-    context: dict[str, str] = field(default_factory=dict)
+    context: dict[str, Any] = field(default_factory=dict)
     """Additional context about this scrape record provided by tooling."""
 
     notes: str = ""
     """Additional manually entered from the developer about this scrape record."""
 
+    class Config(BaseConfig):
+        serialization_strategy = {datetime.datetime: _DateTimeStrategy()}
+
 
 def read_scrape_context(filename: pathlib.Path) -> ScrapeContext:
     """Read the scrape context from a file."""
-    return yaml_decode(filename.open(), ScrapeContext)
+    with filename.open() as fd:
+        return ScrapeContext.from_dict(yaml_safe_load(fd))
 
 
 def create_scrape_context(scrape_config: ScrapeConfig) -> ScrapeContext:
@@ -121,7 +137,7 @@ def write_scrape_context(scrape_config: ScrapeConfig) -> None:
     scrape_context = create_scrape_context(scrape_config)
     scrape_config.scrape_output_path.mkdir(parents=True, exist_ok=True)
     output = scrape_config.scrape_output_path / SCRAPE_CONTEXT_FILE
-    output.write_text(yaml.dump(scrape_context, sort_keys=False, explicit_start=True))
+    output.write_text(yaml_dump(scrape_context.to_dict()))
 
 
 @dataclass(kw_only=True)
@@ -170,11 +186,4 @@ class ModelOutputWriter:
 
     def write(self, record: ModelOutput) -> None:
         """Write an eval record."""
-        self._eval_output.write_text(
-            yaml.dump(
-                record.to_dict(),
-                sort_keys=False,
-                explicit_start=True,
-                allow_unicode=True,
-            )
-        )
+        self._eval_output.write_text(yaml_dump(record.to_dict()))

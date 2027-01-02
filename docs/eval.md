@@ -264,6 +264,84 @@ pytest datasets/automations/ --model_output_dir=${OUTPUT_DIR}
 Each run writes summary reports (including `reports.yaml` and `report.csv`) to
 `${OUTPUT_DIR}` for inspection and leaderboard generation.
 
+## Using the `pytest_agent` plugin directly
+
+External repositories and custom integration evaluations can reuse the
+`home_assistant_datasets.plugins.pytest_agent` pytest plugin without going
+through the `collect` CLI.
+
+Enable the plugin in a test module or `conftest.py` and provide a module-scoped
+`model_id` fixture:
+
+```python
+import pytest
+from homeassistant.core import HomeAssistant
+
+from home_assistant_datasets.agent import ConversationAgent
+
+pytest_plugins = ["home_assistant_datasets.plugins.pytest_agent"]
+
+
+@pytest.fixture(name="model_id", scope="module")
+def model_id_fixture() -> str:
+    return "assistant"
+
+
+async def test_conversation(hass: HomeAssistant, agent: ConversationAgent) -> None:
+    response = await agent.async_process(hass, "Turn on the kitchen light")
+    trace = agent.trace_context()
+    assert response
+    assert "conversation_trace" in trace
+```
+
+Pass `--models-dir=<path>` (or set `MODELS_DIR`) to load model YAML files from a
+custom directory instead of `models/`.
+
+### Communicating with the plugin via fixtures
+
+| Fixture | Direction | Scope | Purpose |
+| :--- | :--- | :--- | :--- |
+| `model_id` | Required input | `module` | Model ID to load from `models/` (or `--models-dir` / `MODELS_DIR`). |
+| `dataset_card` | Optional input | `module` or `function` | If defined, its `config_entry_data`, `config_entry_options`, and `system_prompt` are merged into `merged_model_config`, and its `components` are set up by `configure_prerequisites`. |
+| `system_prompt` | Optional override | `function` | Overrides the agent system prompt (takes precedence over `dataset_card.system_prompt`). |
+| `configure_prerequisites` | Optional override | `function` | Loads prerequisite HA components (`homeassistant`, `conversation`, and any entries in `dataset_card.components`). Override to load additional tool-providing components before agent setup. |
+| `conversation_context` | Optional override | `function` | Returns the Home Assistant `Context` (or `None`) bound to `agent`. Auto-provisions an admin user when any configured `llm_hass_api` has `requires_admin=True`. |
+| `agent` | Provided | `function` | Ready-to-call `ConversationAgent` wrapping the module-scoped `rate_limited_agent` with `conversation_context` when set. |
+
+### Admin LLM APIs and custom `Context`
+
+Home Assistant's built-in `"homeassistant"` LLM API (`llm.LLM_API_HOME_ASSISTANT`)
+and custom admin LLM APIs set `requires_admin=True`. When a model card or
+`dataset_card` configures `llm_hass_api` with any registered API whose
+`requires_admin` is `True`, `conversation_context` automatically creates a
+per-test admin user (`hass.auth.async_create_user(..., group_ids=[GROUP_ID_ADMIN])`)
+and binds `Context(user_id=admin_user.id)` onto `agent` while preserving
+module-scoped rate limiting.
+
+To test a custom user, non-admin authorization, or explicit `parent_id`, either
+override `conversation_context` in your test/`conftest.py` or pass `context=` on
+an individual call (per-call `context` takes precedence over the fixture):
+
+```python
+import pytest
+from homeassistant.auth.const import GROUP_ID_ADMIN
+from homeassistant.core import Context, HomeAssistant
+
+from home_assistant_datasets.agent import ConversationAgent
+
+
+@pytest.fixture(name="conversation_context")
+async def conversation_context_fixture(hass: HomeAssistant) -> Context:
+    user = await hass.auth.async_create_user("eval-admin", group_ids=[GROUP_ID_ADMIN])
+    return Context(user_id=user.id)
+
+
+async def test_per_call_override(hass: HomeAssistant, agent: ConversationAgent) -> None:
+    # Passing an explicit Context() overrides the bound fixture context for this call.
+    response = await agent.async_process(hass, "Check system", context=Context())
+    assert response
+```
+
 ## Leaderboard
 
 The official leaderboard in `reports/README.md` is automatically updated by

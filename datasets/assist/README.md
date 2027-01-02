@@ -47,6 +47,7 @@ for the dataclasses that define the evaluation records (`Record`, `Action`,
 | ------------------------ | ----------------------------------------------------------------------------------------------- |
 | `category`               | Category (or list of categories) used for slicing performance statistics.                       |
 | `tests.sentences`        | List of conversation inputs, e.g. `Please turn on the light`.                                   |
+| `tests.case_id`          | Optional stable label for actions sharing a sentence slug. Use distinct labels per case.        |
 | `tests.setup`            | Initial inventory entity states to override in addition to the device fixture.                  |
 | `tests.expect_changes`   | Differences in inventory entity states that are expected to change during the test.             |
 | `tests.ignore_changes`   | Entity attributes (or keyword `state`) to ignore when calculating changes.                      |

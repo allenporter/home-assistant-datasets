@@ -16,6 +16,7 @@ import sys
 from home_assistant_datasets.tool.leaderboard.config import REPORT_FILE
 from home_assistant_datasets.tool.runner import (
     ALL_DATASETS,
+    EVAL_TEST_PATH,
     PytestTask,
     add_runner_args,
     build_pytest_command,
@@ -23,6 +24,7 @@ from home_assistant_datasets.tool.runner import (
     infer_eval_path,
     normalize_pytest_args,
     resolve_datasets,
+    resolve_pytest_path,
     run_tasks,
 )
 
@@ -60,6 +62,22 @@ def create_arguments(parser: argparse.ArgumentParser) -> None:
     add_runner_args(parser)
 
 
+def _build_eval_pytest_args(
+    eval_path: str, output_dir: pathlib.Path, extra_args: list[str]
+) -> list[str]:
+    """Build pytest args for an eval target, skipping pytest-homeassistant when unused."""
+    pytest_args: list[str] = []
+    # The built-in tool/eval suite evaluates saved YAML outputs offline without
+    # Home Assistant; disabling pytest-homeassistant avoids its startup overhead.
+    # Custom eval_path targets (e.g. datasets/automations) may require hass.
+    if eval_path == EVAL_TEST_PATH:
+        pytest_args.extend(["-p", "no:homeassistant"])
+    pytest_args.extend(
+        [eval_path, f"--model_output_dir={output_dir.as_posix()}", *extra_args]
+    )
+    return pytest_args
+
+
 def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
     """Build pytest eval tasks from parsed CLI arguments."""
     extra_args = normalize_pytest_args(args.pytest_args)
@@ -69,7 +87,7 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
         if not args.dry_run and not output_dir.exists():
             raise ValueError(f"Model output directory does not exist: {output_dir}")
         eval_path = infer_eval_path(output_dir)
-        pytest_args = [eval_path, f"--model_output_dir={output_dir}", *extra_args]
+        pytest_args = _build_eval_pytest_args(eval_path, output_dir, extra_args)
         return [
             PytestTask(
                 name=output_dir.name or str(output_dir),
@@ -103,11 +121,10 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
                 continue
             raise ValueError(f"Model output directory does not exist: {output_dir}")
 
-        pytest_args = [
-            card.eval_path,
-            f"--model_output_dir={output_dir}",
-            *extra_args,
-        ]
+        eval_path = resolve_pytest_path(
+            card.eval_path, EVAL_TEST_PATH, card.dataset_path
+        )
+        pytest_args = _build_eval_pytest_args(eval_path, output_dir, extra_args)
         tasks.append(
             PytestTask(
                 name=card.name,

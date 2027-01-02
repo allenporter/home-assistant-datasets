@@ -1,5 +1,6 @@
 """Module for building an entire suite of reports."""
 
+import contextlib
 import io
 import logging
 import pathlib
@@ -28,33 +29,18 @@ def create_model_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
     return AccuracySummary(fd, summary_key="model_id")
 
 
-def create_task_id_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
-    """Create an accuracy summary report aggregated by model id."""
-    return AccuracySummary(fd, summary_key="task_id")
-
-
-def create_test_name_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
-    """Create an accuracy summary report aggregated by model id."""
-    return AccuracySummary(fd, summary_key="task_name")
-
-
-def create_category_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
-    """Create an accuracy summary report aggregated by model id."""
-    return AccuracySummary(fd, summary_key="category")
-
-
 def create_model_token_stats(fd: io.TextIOBase | None) -> ScrapeRecordWriter:
-    """Create an accuracy summary report aggregated by model id."""
+    """Create a token stats summary report aggregated by model id."""
     return ModelTokenStats(fd)
 
 
 def create_model_test_name_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
-    """Create an accuracy summary report aggregated by model id."""
+    """Create an accuracy summary report aggregated by model id and task name."""
     return AccuracySummary(fd, summary_key=["model_id", "task_name"])
 
 
 def create_model_category_accuracy(fd: io.TextIOBase | None) -> AccuracySummary:
-    """Create an accuracy summary report aggregated by model id."""
+    """Create an accuracy summary report aggregated by model id and category."""
     return AccuracySummary(fd, summary_key=["model_id", "category"])
 
 
@@ -66,9 +52,6 @@ DEFAULT_TASK_REPORTS: list[tuple[str, Callable[[Any], TaskResultWriter]]] = [
     ("reports.yaml", create_model_accuracy),
     ("reports-by-model-test-name.yaml", create_model_test_name_accuracy),
     ("reports-by-model-category.yaml", create_model_category_accuracy),
-    ("reports-by-test-name.yaml", create_test_name_accuracy),
-    ("reports-by-task-id.yaml", create_task_id_accuracy),
-    ("reports-by-category.yaml", create_category_accuracy),
     ("report.csv", create_csv_writer),
 ]
 
@@ -100,11 +83,16 @@ class ReportSuite:
         file_path = self._config.output_dir / report_file
         _LOGGER.debug("Creating report file: %s", file_path)
         self._file_paths.append(file_path)
-        fd = file_path.open("w")
+        fd = file_path.open("w", newline="")
         self._fd.append(fd)
         writer = report_fn(fd)
         writer.start()
         return writer
+
+    def _close_fds(self) -> None:
+        with contextlib.ExitStack() as stack:
+            for fd in self._fd:
+                stack.callback(fd.close)
 
     def open(self) -> None:
         """Open the report files for writing."""
@@ -113,11 +101,17 @@ class ReportSuite:
                 f"Model output directory does not exist: {str(self._config.output_dir)}",
             )
 
-        for report_file, scrape_fn in DEFAULT_SCRAPE_REPORTS:
-            self._scrape_writers.append(self._create_writer(report_file, scrape_fn))
+        try:
+            for report_file, scrape_fn in DEFAULT_SCRAPE_REPORTS:
+                self._scrape_writers.append(self._create_writer(report_file, scrape_fn))
 
-        for report_file, task_fn in DEFAULT_TASK_REPORTS:
-            self._result_writers.append(self._create_writer(report_file, task_fn))
+            for report_file, task_fn in DEFAULT_TASK_REPORTS:
+                self._result_writers.append(self._create_writer(report_file, task_fn))
+        except BaseException:
+            self._scrape_writers.clear()
+            self._result_writers.clear()
+            self._close_fds()
+            raise
 
     def scrape_record(self, scrape: ScrapeRecord) -> None:
         """Record the task results in the report."""
@@ -132,12 +126,13 @@ class ReportSuite:
 
     def finish(self) -> None:
         """Close the report files and flush contents."""
-        for sc_writer in self._scrape_writers:
-            sc_writer.finish()
-        for r_writer in self._result_writers:
-            r_writer.finish()
-        for fd in self._fd:
-            fd.close()
+        with contextlib.ExitStack() as stack:
+            for fd in self._fd:
+                stack.callback(fd.close)
+            for r_writer in reversed(self._result_writers):
+                stack.callback(r_writer.finish)
+            for sc_writer in reversed(self._scrape_writers):
+                stack.callback(sc_writer.finish)
 
     @property
     def report_paths(self) -> list[str]:

@@ -20,7 +20,6 @@ import pathlib
 from tqdm import tqdm
 
 from home_assistant_datasets.datasets.convert.intents import convert_intent_tests
-from home_assistant_datasets.yaml_loaders import configure_encoders
 
 __all__ = []
 
@@ -59,6 +58,5 @@ def run(args: argparse.Namespace) -> int:
     intents_dataset_dir.mkdir(exist_ok=True)
 
     pbar = tqdm()
-    configure_encoders()
     convert_intent_tests(intents_repo_dir, intents_dataset_dir, pbar)
     return 0

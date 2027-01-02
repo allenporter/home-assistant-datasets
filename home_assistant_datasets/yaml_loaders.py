@@ -2,11 +2,11 @@
 
 import enum
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Type, TypeVar
 
 import yaml
-import yaml.emitter
 import yaml.representer
 from mashumaro.codecs.yaml import YAMLDecoder
 
@@ -41,9 +41,20 @@ class FastSafeLoader(_DEFAULT_LOADER):
         super().__init__(stream)
 
 
+def yaml_safe_load(stream: Any) -> Any:
+    """Load a YAML document using the fastest safe loader without custom tags."""
+    return yaml.load(stream, Loader=_DEFAULT_LOADER)
+
+
 def _default_decoder(stream: Any) -> Any:
     """Decode a YAML document using the custom tag constructors."""
     return yaml.load(stream, Loader=FastSafeLoader)
+
+
+@lru_cache(maxsize=None)
+def _get_yaml_decoder(shape_type: Any) -> YAMLDecoder[Any]:
+    """Return a cached Mashumaro YAMLDecoder for the given shape type."""
+    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
 
 
 def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
@@ -53,7 +64,11 @@ def yaml_decode(stream: Any, shape_type: Type[T] | Any) -> T:
     but accepts a stream rather than content string in order to implement
     custom tags based on the current filename.
     """
-    return YAMLDecoder(shape_type, pre_decoder_func=_default_decoder).decode(stream)  # type: ignore[no-any-return]
+    try:
+        decoder = _get_yaml_decoder(shape_type)
+    except TypeError:
+        decoder = YAMLDecoder(shape_type, pre_decoder_func=_default_decoder)
+    return decoder.decode(stream)  # type: ignore[no-any-return]
 
 
 def _include_file(loader: yaml.SafeLoader, node: yaml.nodes.ScalarNode) -> Path:
@@ -112,26 +127,40 @@ def _get_secret_constructor(
         return None
 
 
-def configure_encoders() -> None:
-    """Configure pyyaml with some formatting options specific to our eval records."""
+class PrettySafeDumper(yaml.SafeDumper):
+    """Safe YAML dumper with literal block strings, StrEnum, and plain dict mapping."""
 
-    # Skip any output for unknown tags
-    yaml.emitter.Emitter.prepare_tag = lambda self, tag: ""  # type: ignore[method-assign]
 
-    # Make automation dumps look a little nicer in the output reports
-    def str_presenter(dumper, data):  # type: ignore[no-untyped-def]
-        """configures yaml for dumping multiline strings
-        Ref: https://stackoverflow.com/questions/8640959/how-can-i-control-what-scalar-form-pyyaml-uses-for-my-data
-        """
-        if data.count("\n") > 0:  # check for multiline string
-            return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
-        return dumper.represent_scalar("tag:yaml.org,2002:str", data)
+def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
+    """Represent multiline strings using literal block style."""
+    if "\n" in data:
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data)
 
-    yaml.add_representer(str, str_presenter)
-    yaml.representer.SafeRepresenter.add_representer(str, str_presenter)
-    yaml.SafeDumper.add_multi_representer(
-        enum.StrEnum,
-        yaml.representer.SafeRepresenter.represent_str,
+
+PrettySafeDumper.add_representer(str, _represent_str)
+PrettySafeDumper.add_multi_representer(enum.StrEnum, _represent_str)
+# Home Assistant trace payloads include dict subclasses (e.g. IntentResponseDict).
+PrettySafeDumper.add_multi_representer(
+    dict,
+    yaml.representer.SafeRepresenter.represent_dict,
+)
+
+
+def yaml_dump(
+    data: Any,
+    *,
+    sort_keys: bool = False,
+    explicit_start: bool = True,
+    allow_unicode: bool = True,
+) -> str:
+    """Serialize data to YAML with safe formatting defaults."""
+    return yaml.dump(
+        data,
+        Dumper=PrettySafeDumper,
+        sort_keys=sort_keys,
+        explicit_start=explicit_start,
+        allow_unicode=allow_unicode,
     )
 
 

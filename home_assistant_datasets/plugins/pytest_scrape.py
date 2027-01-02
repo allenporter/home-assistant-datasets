@@ -10,7 +10,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-import yaml
 from homeassistant.components.conversation import async_converse
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -30,7 +29,7 @@ from home_assistant_datasets.scrape import (
     ScrapeConfig,
     write_scrape_context,
 )
-from home_assistant_datasets.yaml_loaders import configure_encoders
+from home_assistant_datasets.yaml_loaders import yaml_dump, yaml_safe_load
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,12 +70,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         type=int,
         help="If set, will sample this many records from the dataset.",
     )
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    """Pytest configuration for this plugin."""
-    # Ensure output formatting is as expected.
-    configure_encoders()
 
 
 def _get_output_dir(config: pytest.Config) -> str:
@@ -121,7 +114,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     dataset_card = read_dataset_card(dataset_path)
 
     categories_str: str | None = metafunc.config.getoption("categories")
-    categories = set(categories_str.split(",") if categories_str else {})
+    categories = (
+        {c.strip() for c in categories_str.split(",") if c.strip()}
+        if categories_str
+        else set()
+    )
     if count_opt := metafunc.config.getoption("count"):
         count: int | None = int(count_opt)
     else:
@@ -140,7 +137,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
     sample: int | None = metafunc.config.getoption("sample")
     if sample is not None:
-        tasks = random.sample(tasks, sample)
+        if sample < 0:
+            raise ValueError(f"--sample must be >= 0, got {sample}")
+        if sample < len(tasks):
+            tasks = random.sample(tasks, sample)
 
     metafunc.parametrize(
         "eval_task", [pytest.param(task, id=task.task_id) for task in tasks]
@@ -179,7 +179,7 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
 
     # Find the fixtures for this directory. States will be overridden below.
     synthetic_home_config = fixture_path.read_text()
-    synthetic_home_yaml = yaml.safe_load(synthetic_home_config)
+    synthetic_home_yaml = yaml_safe_load(synthetic_home_config)
 
     # Override any state data
     entities = synthetic_home_yaml.get("entities", [])
@@ -198,8 +198,7 @@ def mock_synthetic_home_content(eval_task: EvalTask) -> str:
             }
         entities_dict[entity_id] = found_entity
     synthetic_home_yaml["entities"] = list(entities_dict.values())
-    yaml_contents = yaml.dump(synthetic_home_yaml, explicit_start=True, sort_keys=False)
-    return yaml_contents  # type: ignore[no-any-return]
+    return yaml_dump(synthetic_home_yaml)
 
 
 @pytest.fixture(name="scrape_config", scope="module")

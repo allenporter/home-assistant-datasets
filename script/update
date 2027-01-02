@@ -12,8 +12,12 @@ if [ -d "deps" ]; then
   echo "==> Updating custom component dependencies..."
   for dep_dir in deps/*/; do
     if [ -d "${dep_dir}.git" ]; then
-      echo "    Updating ${dep_dir%/}..."
-      git -C "$dep_dir" pull --ff-only || echo "    Warning: Could not fast-forward ${dep_dir%/} (local changes or diverged branch). Skipping."
+      if git -C "$dep_dir" symbolic-ref -q HEAD >/dev/null; then
+        echo "    Updating ${dep_dir%/}..."
+        git -C "$dep_dir" pull --ff-only || echo "    Warning: Could not fast-forward ${dep_dir%/} (local changes or diverged branch). Skipping."
+      else
+        echo "    Skipping ${dep_dir%/} (pinned ref; managed by script/bootstrap)."
+      fi
     fi
   done
 fi

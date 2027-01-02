@@ -2,13 +2,14 @@
 
 import pathlib
 
-from home_assistant_datasets.agent.trace_events import (
-    find_llm_call,
-    token_stats_from_context,
-)
 from home_assistant_datasets.scrape import SCRAPE_CONTEXT_FILE, ModelOutput
 
 from . import ScrapeRecord
+from .trace_events import (
+    find_llm_call,
+    token_stats_from_context,
+    tool_stats_from_context,
+)
 
 __all__ = [
     "model_output_files",
@@ -42,20 +43,20 @@ def read_model_output(model_output_file: pathlib.Path) -> ModelOutput:
 
 def scrape_record_from_output(model_output: ModelOutput) -> ScrapeRecord:
     """Create a ScrapeRecord from a ModelOutput record."""
+    raw_trace = model_output.context.get("conversation_trace")
+    trace_events = raw_trace if isinstance(raw_trace, list) else []
     return ScrapeRecord(
         uuid=model_output.uuid,
         task_id=model_output.task_id,
         # TODO: Cleanup old records with no model_id
         model_id=model_output.model_id or "unknown",
-        # TODO: Is context even used?
         context=model_output.context,
         token_stats=token_stats_from_context(model_output.context),
+        tool_stats=tool_stats_from_context(model_output.context),
         extra_data={
             "category": model_output.category,
             "text": model_output.task["input_text"],
-            "tool_call": find_llm_call(
-                model_output.context.get("conversation_trace", {})
-            ),
+            "tool_call": find_llm_call(trace_events),
             "response": model_output.response,
         },
     )

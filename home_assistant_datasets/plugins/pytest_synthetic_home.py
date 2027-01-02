@@ -5,6 +5,7 @@ fixture file. The contents of the synthetic home inventory/fixture will be loade
 into the synthetic home custom component.
 """
 
+import asyncio
 import logging
 import pathlib
 import sys
@@ -13,10 +14,11 @@ from unittest.mock import mock_open, patch
 
 import pytest
 import pytest_homeassistant
-import yaml
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+
+from home_assistant_datasets.yaml_loaders import yaml_safe_load
 
 tc_dir = pathlib.Path(pytest_homeassistant.__file__).parent / "testing_config"
 if str(tc_dir) not in sys.path:
@@ -50,11 +52,24 @@ _LOGGER = logging.getLogger(__name__)
 
 
 @pytest.fixture(autouse=True)
+async def disable_event_loop_debug(enable_event_loop_debug: None) -> None:
+    """Disable asyncio event loop debug mode during synthetic home evaluations.
+
+    pytest-homeassistant enables loop debug mode by default, which captures a
+    full Python stack trace on every Future/Task/Handle created during Home
+    Assistant setup and execution.
+    """
+    _ = enable_event_loop_debug
+    asyncio.get_running_loop().set_debug(False)
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(
+    disable_event_loop_debug: None,
     enable_custom_integrations: None,
 ) -> Generator[None, None, None]:
     """Enable custom integration."""
-    _ = enable_custom_integrations  # unused
+    _ = disable_event_loop_debug, enable_custom_integrations  # unused
     yield
 
 
@@ -166,7 +181,7 @@ def validate_entities(
         return
     assert synthetic_home_config_entry.state is ConfigEntryState.LOADED
 
-    inventory = yaml.safe_load(synthetic_home_yaml)
+    inventory = yaml_safe_load(synthetic_home_yaml)
     assert inventory
     if not (entities := inventory.get("entities")):
         raise ValueError(

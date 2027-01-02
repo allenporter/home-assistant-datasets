@@ -11,7 +11,6 @@ from mashumaro.mixins.yaml import DataClassYAMLMixin
 from home_assistant_datasets.yaml_loaders import yaml_decode
 
 __all__ = [
-    "DEFAULT_EVAL_PATH",
     "OBSERVE_STATE_ENTITY",
     "OBSERVE_STATE_NONE",
     "DatasetCard",
@@ -19,7 +18,6 @@ __all__ = [
     "read_dataset_card",
 ]
 
-DEFAULT_EVAL_PATH = "home_assistant_datasets/tool/eval"
 OBSERVE_STATE_ENTITY = "entity_state"
 OBSERVE_STATE_NONE = "none"
 
@@ -66,8 +64,14 @@ class DatasetCard(DataClassYAMLMixin):
     observe_state: str = field(default=OBSERVE_STATE_ENTITY)
     """State observer mode during collection ('entity_state' or 'none')."""
 
-    eval_path: str = field(default=DEFAULT_EVAL_PATH)
-    """Pytest path for evaluating scraped outputs."""
+    collect_path: str | None = None
+    """Optional pytest path override for collecting model outputs."""
+
+    eval_path: str | None = None
+    """Optional pytest path override for evaluating scraped outputs."""
+
+    components: list[str] | None = None
+    """Optional Home Assistant components to set up before creating the agent."""
 
     @property
     def dataset_path(self) -> pathlib.Path:

@@ -1,6 +1,8 @@
 """Module for generating reports in csv format."""
 
+import csv
 import io
+import sys
 from typing import Any
 
 from .report import ScrapeRecord, TaskResult, TaskResultWriter
@@ -9,12 +11,9 @@ __all__ = [
     "create_csv_writer",
 ]
 
-# These columns are not useful in CSV reporting
-IGNORE_CSV_COLS = {"uuid", "context", "token_stats"}
-
 
 class CsvWriter(TaskResultWriter):
-    """Eval output writer that"""
+    """Eval output writer that writes task results to CSV."""
 
     def __init__(self, fd: io.TextIOBase | None = None) -> None:
         """Initialize the csv writer."""
@@ -30,30 +29,31 @@ class CsvWriter(TaskResultWriter):
         if result_data is None:
             return
         item_row: dict[str, Any] = {**scrape.as_report_data(), **result_data}
+        out = self._fd if self._fd is not None else sys.stdout
 
         # Print the header
         if self._cols is None:
             self._cols = list(item_row)
-            print(",".join(self._cols), file=self._fd)
+            csv.writer(out, quoting=csv.QUOTE_MINIMAL, lineterminator="\n").writerow(
+                self._cols
+            )
 
         vals = []
         for col in self._cols:
-            raw_value = item_row[col]
+            raw_value = item_row.get(col)
             val = ""
             if raw_value is not None:
                 if isinstance(raw_value, list):
                     val = ",".join(raw_value)
                 else:
                     val = str(raw_value)
-            # Quote/escape characters
-            val = val.replace('"', "'")
-            val = val.replace("\n", "\\n")
-            vals.append(f'"{val}"')
-        print(",".join(vals), file=self._fd)
+            # Escape CR/LF so each record stays on a single line.
+            val = val.replace("\r", "\\r").replace("\n", "\\n")
+            vals.append(val)
+        csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n").writerow(vals)
 
     def finish(self) -> None:
         """Finish writing the csv file."""
-        pass
 
 
 def create_csv_writer(fd: io.TextIOBase | None = None) -> TaskResultWriter:

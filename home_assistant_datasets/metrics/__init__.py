@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from home_assistant_datasets.agent.trace_events import TokenStats
+from . import trace_events
+from .trace_events import TokenStats, ToolStats
 
 __all__ = [
     "ScrapeRecord",
@@ -14,6 +15,7 @@ __all__ = [
     "report_suite",
     "accuracy",
     "token_stats",
+    "trace_events",
     "report_csv",
 ]
 
@@ -40,6 +42,9 @@ class ScrapeRecord:
 
     token_stats: TokenStats | None = None
     """Token statistics for the model output."""
+
+    tool_stats: ToolStats | None = None
+    """Multi-turn tool call and tool-pool stats extracted from the trace."""
 
     extra_data: dict[str, Any] | None = None
     """Additional task specific data to include in the detailed eval report."""

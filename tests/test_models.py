@@ -1,11 +1,21 @@
 """Tests to validate the datamodel parsers."""
 
+import os
+import pathlib
+import re
 from unittest.mock import patch
 
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from home_assistant_datasets.models import ModelConfig, read_model, read_models
+from home_assistant_datasets.models import (
+    MODEL_CONFIG_DIR,
+    MODELS_DIR_ENV,
+    ModelConfig,
+    get_models_dir,
+    read_model,
+    read_models,
+)
 
 
 def test_models(snapshot: SnapshotAssertion) -> None:
@@ -129,3 +139,75 @@ def test_merge_overrides_subentries_model() -> None:
         "llm_hass_api": "assist",
         "max_tokens": 3000,
     }
+
+
+def _write_model_yaml(directory: pathlib.Path, model_id: str, description: str) -> None:
+    """Write a minimal valid model config YAML into directory."""
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{model_id}.yaml").write_text(
+        f"---\nmodel_id: {model_id}\ndomain: homeassistant\ndescription: {description}\n"
+    )
+
+
+def test_get_models_dir_precedence(tmp_path: pathlib.Path) -> None:
+    """Explicit path overrides MODELS_DIR, which overrides default MODEL_CONFIG_DIR."""
+    explicit_dir = tmp_path / "explicit"
+    env_dir = tmp_path / "env"
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop(MODELS_DIR_ENV, None)
+        assert get_models_dir() == MODEL_CONFIG_DIR
+        assert get_models_dir(explicit_dir) == explicit_dir
+
+    with patch.dict(os.environ, {MODELS_DIR_ENV: ""}, clear=False):
+        assert get_models_dir() == MODEL_CONFIG_DIR
+
+    with patch.dict(os.environ, {MODELS_DIR_ENV: str(env_dir)}, clear=False):
+        assert get_models_dir() == env_dir
+        assert get_models_dir(explicit_dir) == explicit_dir
+
+
+def test_read_models_explicit_dir_and_env_isolation(tmp_path: pathlib.Path) -> None:
+    """Custom models_dir and MODELS_DIR env var load independently without cache collisions."""
+    dir_a = tmp_path / "archive" / "models_a"
+    dir_b = tmp_path / "models_b"
+    _write_model_yaml(dir_a, "model-a", "Model A")
+    _write_model_yaml(dir_b, "model-b", "Model B")
+    _write_model_yaml(dir_b / "archive", "archived-model", "Should be skipped")
+
+    models_a = read_models(models_dir=dir_a)
+    assert [m.model_id for m in models_a.models] == ["model-a"]
+    assert read_model("model-a", models_dir=dir_a).description == "Model A"
+
+    # Switching MODELS_DIR must not serve cached entries from another directory.
+    with patch.dict(os.environ, {MODELS_DIR_ENV: str(dir_b)}, clear=False):
+        models_b = read_models()
+        assert [m.model_id for m in models_b.models] == ["model-b"]
+        assert read_model("model-b").description == "Model B"
+        assert read_model("model-a", models_dir=dir_a).description == "Model A"
+
+
+def test_read_models_missing_dir_and_missing_model_errors(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Missing directory and model errors report the resolved directory path."""
+    missing_dir = tmp_path / "does-not-exist"
+    with pytest.raises(ValueError, match=re.escape(str(missing_dir))):
+        read_models(models_dir=missing_dir)
+
+    with patch.dict(os.environ, {MODELS_DIR_ENV: str(missing_dir)}, clear=False):
+        with pytest.raises(ValueError, match=re.escape(str(missing_dir))):
+            read_model("any-model")
+
+    existing_file = tmp_path / "not-a-dir.yaml"
+    existing_file.write_text("---\n")
+    with pytest.raises(ValueError, match=re.escape(str(existing_file))):
+        read_models(models_dir=existing_file)
+
+    custom_dir = tmp_path / "custom"
+    _write_model_yaml(custom_dir, "present-model", "Present")
+    with pytest.raises(ValueError) as exc_info:
+        read_model("absent-model", models_dir=custom_dir)
+    error_message = str(exc_info.value)
+    assert str(custom_dir) in error_message
+    assert "absent-model" in error_message
+    assert "present-model" in error_message

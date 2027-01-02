@@ -2,6 +2,7 @@
 
 ```
 usage: home-assistant-datasets collect [-h] --models MODELS [--dataset DATASET]
+                                       [--models-dir DIR]
                                        [--model-output-dir DIR]
                                        [--categories CATEGORIES] [--count COUNT]
                                        [--sample SAMPLE] [--parallel [N]]
@@ -24,6 +25,7 @@ from home_assistant_datasets.tool.runner import (
     default_output_dir,
     normalize_pytest_args,
     resolve_datasets,
+    resolve_pytest_path,
     run_tasks,
 )
 
@@ -46,6 +48,16 @@ def create_arguments(parser: argparse.ArgumentParser) -> None:
         help=(
             "Dataset name (e.g. assist, automations), directory path, or 'all' "
             "for all leaderboard datasets (default: all)."
+        ),
+    )
+    parser.add_argument(
+        "--models-dir",
+        "--models_dir",
+        dest="models_dir",
+        default=None,
+        help=(
+            "Directory containing model configuration YAML files "
+            "(defaults to the MODELS_DIR environment variable or models/)."
         ),
     )
     parser.add_argument(
@@ -78,20 +90,24 @@ def create_arguments(parser: argparse.ArgumentParser) -> None:
     add_runner_args(parser)
 
 
-def _validate_models(models_arg: str) -> str:
+def _validate_models(
+    models_arg: str,
+    models_dir: pathlib.Path | None = None,
+) -> str:
     """Validate comma-separated model IDs against the models registry."""
     raw_items = models_arg.split(",")
     model_ids = [item.strip() for item in raw_items]
     if not model_ids or any(not model_id for model_id in model_ids):
         raise ValueError(f"Invalid --models value: '{models_arg}'")
     for model_id in model_ids:
-        read_model(model_id)
+        read_model(model_id, models_dir=models_dir)
     return ",".join(model_ids)
 
 
 def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
     """Build pytest collect tasks from parsed CLI arguments."""
-    validated_models = _validate_models(args.models)
+    models_dir = pathlib.Path(args.models_dir) if args.models_dir else None
+    validated_models = _validate_models(args.models, models_dir=models_dir)
     if args.count is not None and args.count < 1:
         raise ValueError(f"--count must be >= 1, got {args.count}")
     if args.sample is not None and args.sample < 1:
@@ -111,12 +127,17 @@ def build_tasks(args: argparse.Namespace) -> list[PytestTask]:
             if args.model_output_dir
             else default_output_dir(card)
         )
+        collect_path = resolve_pytest_path(
+            card.collect_path, COLLECT_TEST_PATH, card.dataset_path
+        )
         pytest_args = [
-            COLLECT_TEST_PATH,
+            collect_path,
             f"--models={validated_models}",
             f"--dataset={card.dataset_path}",
             f"--model_output_dir={output_dir}",
         ]
+        if args.models_dir:
+            pytest_args.append(f"--models_dir={args.models_dir}")
         if args.categories:
             pytest_args.append(f"--categories={args.categories}")
         if args.count is not None:

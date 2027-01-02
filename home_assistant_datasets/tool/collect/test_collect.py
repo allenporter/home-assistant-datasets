@@ -52,6 +52,8 @@ async def test_collect(
             task["expect_response"] = eval_task.action.expect_response
         if eval_task.action.expect_tool_call:
             task["expect_tool_call"] = eval_task.action.expect_tool_call.to_dict()
+    if eval_task.metadata:
+        task["metadata"] = eval_task.metadata
 
     # Run the conversation agent
     response = await agent.async_process(hass, eval_task.input_text)

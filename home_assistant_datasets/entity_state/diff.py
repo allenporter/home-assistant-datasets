@@ -99,7 +99,12 @@ def get_unexpected_states(
     diffs = {}
     for entity_id, old in expected_states.items():
         if entity_id not in updated_states:
-            raise ValueError(f"Entity missing from updated states: {entity_id}")
+            # Record disabled/removed entities instead of aborting so active entity diffs remain visible.
+            diffs[entity_id] = {
+                "expected": old.as_dict(),
+                "got": None,
+            }
+            continue
         ignored_attributes = (
             set(ignore_changes.get(entity_id, [])) if ignore_changes else set({})
         )
