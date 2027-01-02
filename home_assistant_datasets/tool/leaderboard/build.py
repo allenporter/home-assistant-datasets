@@ -30,6 +30,7 @@ from .config import (
     REPORT_DIR,
     SCORED_DATASETS,
     eval_reports,
+    version_sort_key,
 )
 from .eval_cost import compute_model_eval_cost
 
@@ -41,6 +42,8 @@ LEADERBOARD_FILE = "README.md"
 
 IMPLEMENTATION_NOTES = """
 Implementation notes:
+- Each score is the latest Home Assistant version evaluated for that model and
+  dataset, shown in gray next to the score.
 - CI is large given small number of samples in the datasets.
 - Note that not all models have been evaluated against all benchmarks. If a model is missing a run against a dataset, it just means it has not been evaluated.
 - Error bars are std dev based on the # of tasks in the dataset.
@@ -146,15 +149,25 @@ def parse_model_reports(
     return model_scores
 
 
-def compute_best_scores(
+def compute_latest_scores(
     model_scores: dict[str, dict[str, list[ModelRecord]]],
 ) -> dict[str, dict[str, ModelRecord]]:
-    """Compute the highest score for each model and dataset, filling in zero values where needed."""
-    best_model_scores: dict[str, dict[str, ModelRecord]] = {}
+    """Select the latest evaluation run for each model and dataset."""
+    latest_scores: dict[str, dict[str, ModelRecord]] = {}
     for model_id in model_scores:
         dataset_records = {}
         for dataset in DATASETS:
-            if dataset not in model_scores[model_id]:
+            records = [
+                record
+                for record in model_scores[model_id].get(dataset, [])
+                if record.total > 0
+            ]
+            if records:
+                dataset_records[dataset] = max(
+                    records,
+                    key=lambda record: version_sort_key(record.dataset_label),
+                )
+            else:
                 dataset_records[dataset] = ModelRecord(
                     model_id=model_id,
                     dataset=dataset,
@@ -162,12 +175,6 @@ def compute_best_scores(
                     good=0,
                     total=0,
                 )
-            else:
-                records = model_scores[model_id][dataset]
-                records = sorted(
-                    records, key=ModelRecord.good_percent_value, reverse=True
-                )
-                dataset_records[dataset] = records[0]
 
         # Compute the average as a synthetic record
         tot = sum(
@@ -188,34 +195,32 @@ def compute_best_scores(
             total=tot,
         )
         dataset_records[AVERAGE_SCORE] = avg_record
-        best_model_scores[model_id] = dataset_records
+        latest_scores[model_id] = dataset_records
 
     def score_sort_key(model_id: str) -> list[float]:
         """Sort by dataset scores in order."""
-        records = [
-            best_model_scores[model_id].get(dataset) for dataset in SCORED_DATASETS
-        ]
+        records = [latest_scores[model_id].get(dataset) for dataset in SCORED_DATASETS]
         return [record.good_percent_value() if record else 0 for record in records]
 
     # Generate overall report sorted by the first dataset score
     sorted_model_ids = sorted(
-        best_model_scores.keys(),
+        latest_scores.keys(),
         key=score_sort_key,
         reverse=True,
     )
-    return {model_id: best_model_scores[model_id] for model_id in sorted_model_ids}
+    return {model_id: latest_scores[model_id] for model_id in sorted_model_ids}
 
 
 def compute_best_dataset_scores(
-    best_model_scores: dict[str, dict[str, ModelRecord]],
+    latest_scores: dict[str, dict[str, ModelRecord]],
 ) -> dict[str, set[str]]:
     """Compute the models that scored highest on each dataset."""
     best_dataset_scores = {}
     for dataset in SCORED_DATASETS:
         max_score = 0.0
         best: set[str] = set()
-        for model in best_model_scores:
-            if (record := best_model_scores[model].get(dataset)) is None:
+        for model in latest_scores:
+            if (record := latest_scores[model].get(dataset)) is None:
                 continue
             value = record.good_percent_value()
             if value <= 0:
@@ -230,14 +235,14 @@ def compute_best_dataset_scores(
 
 
 def select_chart_scores(
-    best_model_scores: dict[str, dict[str, ModelRecord]],
+    latest_scores: dict[str, dict[str, ModelRecord]],
     dataset: str,
 ) -> tuple[list[str], list[float]]:
     """Select the top scoring models and percentage scores for a dataset chart."""
     ranked = sorted(
         (
             (model_id, record.good_percent_value())
-            for model_id, records in best_model_scores.items()
+            for model_id, records in latest_scores.items()
             if (record := records.get(dataset)) is not None
             and record.good_percent_value() > 0
         ),
@@ -251,7 +256,7 @@ def select_chart_scores(
 
 
 def create_leaderboard_table(
-    best_model_scores: dict[str, dict[str, ModelRecord]],
+    latest_scores: dict[str, dict[str, ModelRecord]],
 ) -> str:
     """Create leaderboard markdown table."""
     display_datasets = [*DATASETS, AVERAGE_SCORE]
@@ -260,7 +265,7 @@ def create_leaderboard_table(
         num_samples = max(
             (
                 records[dataset].total
-                for records in best_model_scores.values()
+                for records in latest_scores.values()
                 if dataset in records
             ),
             default=0,
@@ -276,24 +281,24 @@ def create_leaderboard_table(
         ]
         cols.append("".join(text))
 
-    best_dataset_scores = compute_best_dataset_scores(best_model_scores)
+    best_dataset_scores = compute_best_dataset_scores(latest_scores)
 
     rows = []
-    for model_id, dataset_scores in best_model_scores.items():
+    for model_id, dataset_scores in latest_scores.items():
         row = [model_id]
         for dataset in display_datasets:
-            best_record = dataset_scores.get(dataset)
-            if best_record is None or best_record.total == 0:
+            latest_record = dataset_scores.get(dataset)
+            if latest_record is None or latest_record.total == 0:
                 row.append("")
                 continue
-            ci = best_record.confidence_interval
+            ci = latest_record.confidence_interval
             text_parts = [
                 "$${",
             ]
             best_tag = ""
             if model_id in best_dataset_scores[dataset]:
                 best_tag = " * \\space"
-            score = best_record.good_percent_value()
+            score = latest_record.good_percent_value()
             score_str = f"{score * 100:0.1f}"
             if model_id in best_dataset_scores[dataset]:
                 score_str = "\\textbf{" + score_str + "}"
@@ -304,7 +309,7 @@ def create_leaderboard_table(
                     best_tag,
                     # Put the CI and dataset label in small gray text
                     "\\color{gray}\\tiny{\\textsf{",
-                    f"(CI: {ci:0.1f}, {best_record.dataset_label})",
+                    f"(CI: {ci:0.1f}, {latest_record.dataset_label})",
                     "}}",  # end small text
                     "}$$",
                 ]
@@ -324,14 +329,14 @@ def run(args: argparse.Namespace) -> int:
         model_id: v for model_id, v in model_scores.items() if model_id in active_models
     }
 
-    best_model_scores = compute_best_scores(model_scores)
+    latest_scores = compute_latest_scores(model_scores)
 
     # Models in the config file are ranked/grouped logically for display display.
     # These models may not be present in the reports, however.
     ranked_model_ids = {
         model.model_id: model
         for model in active_models.values()
-        if model.model_id in best_model_scores
+        if model.model_id in latest_scores
     }
     dataset_cards = {
         dataset_card.name: dataset_card
@@ -341,7 +346,7 @@ def run(args: argparse.Namespace) -> int:
     eval_cost = compute_model_eval_cost(report_dir / ASSIST_DATASET)
 
     # Markdown table with top model results
-    leaderboard_table = create_leaderboard_table(best_model_scores)
+    leaderboard_table = create_leaderboard_table(latest_scores)
 
     results = [
         "# Home LLM Leaderboard",
@@ -351,10 +356,10 @@ def run(args: argparse.Namespace) -> int:
     ]
 
     # Use a fix set of colors for the model
-    model_colors = chart.color_map(best_model_scores.keys())
+    model_colors = chart.color_map(latest_scores.keys())
     # Generate a bar chart for each dataset
     for dataset in DATASETS:
-        models, scores = select_chart_scores(best_model_scores, dataset)
+        models, scores = select_chart_scores(latest_scores, dataset)
 
         # Add an empty value to give more space outside of the controls
         models.append(".")

@@ -248,3 +248,131 @@ def test_eval_reports_skips_missing_dataset_dir(tmp_path: pathlib.Path) -> None:
     assert reports == [
         config.EvalReport(existing_dir, ASSIST_DATASET, "2026.1.0"),
     ]
+
+
+def test_compute_latest_scores_selects_latest_ha_version() -> None:
+    """Test selecting the latest HA version rather than the highest score."""
+    model_scores = {
+        "model-a": {
+            "assist": [
+                ModelRecord("model-a", "assist", "2026.9.4", 450, 460),
+                ModelRecord("model-a", "assist", "2026.10.4", 393, 460),
+                ModelRecord("model-a", "assist", "2026.12.4", 387, 460),
+            ],
+            "assist-mini": [
+                ModelRecord("model-a", "assist-mini", "2026.2.3", 100, 200),
+            ],
+        }
+    }
+
+    latest = build.compute_latest_scores(model_scores)["model-a"]
+    assert latest["assist"].dataset_label == "2026.12.4"
+    assert latest["assist"].good == 387
+    assert latest["assist-mini"].dataset_label == "2026.2.3"
+    assert latest["avg"].good == 487
+    assert latest["avg"].total == 660
+
+
+@pytest.mark.parametrize(
+    ("records", "expected_label", "expected_good"),
+    [
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "2026.9.4", 450, 460),
+                ModelRecord("model", "assist", "2026.10.4", 100, 460),
+            ],
+            "2026.10.4",
+            100,
+            id="semver",
+        ),
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "2026.2.0a1", 450, 460),
+                ModelRecord("model", "assist", "2026.2.0b1", 400, 460),
+                ModelRecord("model", "assist", "2026.2.0rc1", 350, 460),
+            ],
+            "2026.2.0rc1",
+            350,
+            id="prerelease",
+        ),
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "2026.2.0b1.dev0", 450, 460),
+                ModelRecord("model", "assist", "2026.2.0b1", 400, 460),
+            ],
+            "2026.2.0b1",
+            400,
+            id="prerelease-dev",
+        ),
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "2025.4.3", 450, 460),
+                ModelRecord("model", "assist", "2025.5.0.dev0", 100, 460),
+            ],
+            "2025.5.0.dev0",
+            100,
+            id="dev",
+        ),
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "cand-Z", 450, 460),
+                ModelRecord("model", "assist", "2026.10.4", 100, 460),
+            ],
+            "2026.10.4",
+            100,
+            id="non-version",
+        ),
+        pytest.param(
+            [
+                ModelRecord("model", "assist", "2026.10.4", 393, 460),
+                ModelRecord("model", "assist", "2026.12.4", 0, 0),
+            ],
+            "2026.10.4",
+            393,
+            id="total-zero",
+        ),
+    ],
+)
+def test_compute_latest_scores_orders_versions(
+    records: list[ModelRecord],
+    expected_label: str,
+    expected_good: int,
+) -> None:
+    """Test version ordering for semver, pre-releases, non-version, and empty runs."""
+    model_scores = {"model": {"assist": records}}
+    latest = build.compute_latest_scores(model_scores)["model"]["assist"]
+    assert latest.dataset_label == expected_label
+    assert latest.good == expected_good
+
+
+def test_compute_latest_scores_ignores_empty_runs_only() -> None:
+    """Test a model with only empty runs renders as an empty dataset placeholder."""
+    model_scores = {
+        "model-a": {
+            "assist": [ModelRecord("model-a", "assist", "2026.12.4", 0, 0)],
+        }
+    }
+
+    latest = build.compute_latest_scores(model_scores)["model-a"]
+    assert latest["assist"].dataset_label == ""
+    assert latest["assist"].total == 0
+    assert latest["avg"].total == 0
+
+
+def test_create_leaderboard_table_shows_latest_run() -> None:
+    """Test the rendered table displays the latest run's score and label."""
+    model_scores = {
+        "model-a": {
+            "assist": [
+                ModelRecord("model-a", "assist", "2026.10.4", 393, 460),
+                ModelRecord("model-a", "assist", "2026.12.4", 387, 460),
+            ]
+        }
+    }
+    latest = build.compute_latest_scores(model_scores)
+
+    leaderboard_table = build.create_leaderboard_table(latest)
+    assert "84.1" in leaderboard_table
+    assert "2026.12.4" in leaderboard_table
+    assert "85.4" not in leaderboard_table
+    assert "2026.10.4" not in leaderboard_table

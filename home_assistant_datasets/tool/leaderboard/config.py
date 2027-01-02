@@ -5,6 +5,8 @@ import pathlib
 from collections.abc import Generator
 from dataclasses import dataclass
 
+from packaging.version import InvalidVersion, Version
+
 _LOGGER = logging.getLogger(__name__)
 
 REPORT_DIR = "reports"
@@ -27,6 +29,14 @@ SCORED_DATASETS = [
 ]
 REPORT_FILE = "reports.yaml"
 CSV_FILE = "report.csv"
+
+
+def version_sort_key(label: str) -> tuple[int, Version | str]:
+    """Order report labels by Home Assistant version; non-version labels sort first."""
+    try:
+        return (1, Version(label))
+    except InvalidVersion:
+        return (0, label)
 
 
 @dataclass
