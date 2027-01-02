@@ -1,6 +1,7 @@
 """Library for computing metrics related to eval costs."""
 
 import pathlib
+import re
 from collections.abc import Generator
 from dataclasses import dataclass
 
@@ -9,6 +10,44 @@ import yaml
 from home_assistant_datasets.models import Cost, read_models
 
 TOKEN_STATS_FILE = "reports-token-stats.yaml"
+
+_PRE_RELEASE_RANK = {"a": 1, "b": 2, "rc": 3}
+_VERSION_RE = re.compile(
+    r"(?P<release>\d+(?:\.\d+)*)"
+    r"(?:(?P<pre>a|b|rc)(?P<pre_num>\d+)|\.post(?P<post_num>\d+))?"
+    r"(?:\.dev(?P<dev_num>\d+))?"
+)
+
+
+def _token_stats_sort_key(
+    token_stats_file: pathlib.Path,
+) -> tuple[int, tuple[int, ...], tuple[int, int, int, int], str, str]:
+    """Sort key ordering token stats files by parsed report directory version."""
+    label = token_stats_file.parent.name
+    match = _VERSION_RE.fullmatch(label)
+    if match is None:
+        # Sort non-version labels before parsed versions so versioned runs win.
+        return (0, (), (0, 0, 0, 0), label, token_stats_file.as_posix())
+
+    release_parts = [int(part) for part in match.group("release").split(".")]
+    while len(release_parts) > 1 and release_parts[-1] == 0:
+        release_parts.pop()
+
+    pre = match.group("pre")
+    post_num = match.group("post_num")
+    dev_num = match.group("dev_num")
+    is_final = 0 if dev_num is not None else 1
+    dev = int(dev_num) if dev_num is not None else 0
+    if pre is not None:
+        stage = (_PRE_RELEASE_RANK[pre], int(match.group("pre_num")), is_final, dev)
+    elif post_num is not None:
+        stage = (5, int(post_num), is_final, dev)
+    elif dev_num is not None:
+        stage = (0, 0, 0, dev)
+    else:
+        stage = (4, 0, 1, 0)
+
+    return (1, tuple(release_parts), stage, label, token_stats_file.as_posix())
 
 
 @dataclass
@@ -55,12 +94,19 @@ class EvalCost:
 def token_stats(
     assist_report_dir: pathlib.Path,
 ) -> Generator[tuple[str, int, int, int], None, None]:
-    """Generate the set of models and input and output token costs, plus latency."""
+    """Generate model token totals and average latency, skipping empty or non-list files.
+
+    Yields entries ordered with non-versioned directory labels first, then ascending
+    by parsed report directory version so callers keep the latest version's metrics.
+    """
     for token_stats_file in sorted(
-        list(assist_report_dir.glob(f"**/{TOKEN_STATS_FILE}"))
+        assist_report_dir.glob(f"**/{TOKEN_STATS_FILE}"),
+        key=_token_stats_sort_key,
     ):
         with token_stats_file.open() as fd:
             data = yaml.safe_load(fd)
+        if not isinstance(data, list):
+            continue
         for model_info in data:
             if not (model_id := model_info.get("model_id")):
                 continue
